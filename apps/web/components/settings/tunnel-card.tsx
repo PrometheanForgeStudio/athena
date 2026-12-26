@@ -628,7 +628,9 @@ export function TunnelCard() {
                       </span>
                       <StatusBadge status={status} />
                     </div>
-                    {status?.public_url && (
+                    {/* A fixed address is listed with the others, below. */}
+                    {status?.public_url &&
+                    (provider !== "cloudflare" || quick) ? (
                       <>
                         <CopyField
                           id="tunnel-url"
@@ -637,7 +639,7 @@ export function TunnelCard() {
                         />
                         <TunnelQr value={status.public_url} />
                       </>
-                    )}
+                    ) : null}
                     {status?.detail && (
                       <p className="text-sm text-muted-foreground">
                         {status.detail}

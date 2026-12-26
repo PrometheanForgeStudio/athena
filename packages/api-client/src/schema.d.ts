@@ -1673,6 +1673,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/publish/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Addresses
+         * @description Ask Cloudflare whether each address is really there.
+         */
+        get: operations["checkPublicAddresses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/publish/zones": {
         parameters: {
             query?: never;
@@ -1685,6 +1705,26 @@ export interface paths {
          * @description The domains the saved API token can see.
          */
         get: operations["listPublishingZones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/publish/tunnels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tunnels
+         * @description The tunnels in the account of the chosen domain.
+         */
+        get: operations["listCloudflareTunnels"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1713,6 +1753,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/publish/athena": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Publish Athena
+         * @description Create or rename Athena's own address.
+         */
+        put: operations["publishAthena"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/publish/addresses/{hostname}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Address
+         * @description Rename an app's or mapping's address, or change its protection or target.
+         */
+        put: operations["editPublicAddress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/publish/athena/{hostname}": {
         parameters: {
             query?: never;
@@ -1725,7 +1805,7 @@ export interface paths {
         post?: never;
         /**
          * Remove Athena Address
-         * @description Take down an earlier address of Athena's.
+         * @description Take down an address of Athena's.
          */
         delete: operations["removeAthenaAddress"];
         options?: never;
@@ -3914,6 +3994,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddressCheckOut */
+        AddressCheckOut: {
+            /** Hostname */
+            hostname: string;
+            /** Dns */
+            dns: boolean;
+            /** Route */
+            route: boolean;
+        };
+        /** AddressIn */
+        AddressIn: {
+            /** Subdomain */
+            subdomain: string;
+            /** Protect */
+            protect: boolean;
+            /** Target */
+            target?: string | null;
+        };
         /** AiSettings */
         AiSettings: {
             default_model?: components["schemas"]["ModelRef"] | null;
@@ -4165,6 +4263,16 @@ export interface components {
             decisions?: components["schemas"]["Decision"][];
             /** Answers */
             answers?: components["schemas"]["Answer"][];
+        };
+        /** AthenaIn */
+        AthenaIn: {
+            /** Subdomain */
+            subdomain: string;
+            /**
+             * Protect
+             * @default false
+             */
+            protect: boolean;
         };
         /**
          * AuditEntryOut
@@ -6384,6 +6492,10 @@ export interface components {
             domain: string;
             /** Base */
             base: string;
+            /** Athena Host */
+            athena_host: string;
+            /** Athena Protected */
+            athena_protected: boolean;
             /** Athena Url */
             athena_url: string | null;
             /** Old Athena Urls */
@@ -7160,6 +7272,11 @@ export interface components {
         TunnelSetupIn: {
             /** Name */
             name: string;
+            /**
+             * Existing
+             * @default false
+             */
+            existing: boolean;
         };
         /** TunnelStartResponse */
         TunnelStartResponse: {
@@ -10375,7 +10492,47 @@ export interface operations {
             };
         };
     };
+    checkPublicAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressCheckOut"][];
+                };
+            };
+        };
+    };
     listPublishingZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    listCloudflareTunnels: {
         parameters: {
             query?: never;
             header?: never;
@@ -10415,6 +10572,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publishAthena: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AthenaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editPublicAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hostname: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishingOut"];
                 };
             };
             /** @description Validation Error */

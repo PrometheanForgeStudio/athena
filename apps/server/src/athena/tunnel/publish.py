@@ -69,7 +69,15 @@ class Settings:
     def host(self, label: str) -> str:
         """The address `label` gets: one level under the domain, which Cloudflare's free
         certificate covers (`app-macos.example.com`)."""
-        return f"{label}-{self.base}.{self.domain}" if self.base else f"{label}.{self.domain}"
+        return f"{label}{self._suffix()}"
+
+    def _suffix(self) -> str:
+        return f"-{self.base}.{self.domain}" if self.base else f".{self.domain}"
+
+    def label_of(self, hostname: str) -> str | None:
+        """The label `host` would turn into `hostname`, if it's one of ours."""
+        label = hostname.removesuffix(self._suffix())
+        return label if label != hostname and LABEL.fullmatch(label) else None
 
 
 def settings_of(app: FastAPI) -> Settings:
@@ -142,6 +150,12 @@ class Account:
         config = result.get("config") or {}
         return config, list(config.get("ingress") or [])
 
+    def add_record(self, hostname: str) -> str:
+        """The proxied CNAME that leads `hostname` to the tunnel. Returns its id."""
+        path = f"/zones/{self.zone_of(hostname)}/dns_records"
+        body = {"type": "CNAME", "proxied": True, "name": hostname, "content": self.target}
+        return self.call("POST", path, body)["id"]
+
     def retarget(self, hostname: str, record_id: str) -> None:
         """Point Athena's own record at this tunnel, after the tunnel changed."""
         record = next((r for r in self.records(hostname) if r["id"] == record_id), None)
@@ -198,6 +212,14 @@ def find_tunnel(token: str, account: str, name: str) -> str | None:
         token, "GET", f"/accounts/{account}/cfd_tunnel", name=name, is_deleted="false"
     )
     return found[0]["id"] if found else None
+
+
+def tunnels(settings: Settings) -> list[str]:
+    """The account's tunnels, by name."""
+    _, account = zone_for(settings)
+    path = f"/accounts/{account}/cfd_tunnel"
+    found = cloudflare_api.call(settings.token, "GET", path, is_deleted="false", per_page="100")
+    return sorted(t["name"] for t in found or [])
 
 
 def connect(settings: Settings, *, cleanup: bool = False) -> Account:
@@ -302,14 +324,12 @@ class Publisher:
         protect: bool,
         auto: bool = False,
         target: str | None = None,
+        replacing: str | None = None,
     ) -> PublicHostname:
+        """`replacing`: the address this one takes over from, when it's renamed."""
         settings = settings_of(self._app)
+        hostname = self._hostname(settings, subdomain)
         label = subdomain.strip().lower()
-        if not LABEL.fullmatch(label):
-            raise PublishError("Use one name: letters, digits and dashes")
-        hostname = settings.host(label)
-        if len(hostname.split(".", 1)[0]) > 63:
-            raise PublishError(f"{hostname} is too long. Use a shorter name")
         if hostname == settings.athena_host or label == ATHENA_LABEL:
             raise PublishError(f"{hostname} is Athena's own address")
         if protect and not settings.emails:
@@ -317,7 +337,7 @@ class Publisher:
         rows = self.rows()
         if any(r.hostname == hostname for r in rows):
             raise PublishError(f"{hostname} is already in use")
-        if target is None and any(r.app_name == name for r in rows):
+        if target is None and any(r.app_name == name and r.hostname != replacing for r in rows):
             raise PublishError(f"{name} already has a public address. Remove it first")
         upstream = target or await self._upstream(name)
         if upstream is None:
@@ -338,6 +358,94 @@ class Publisher:
             raise
         return row
 
+    @staticmethod
+    def _hostname(settings: Settings, subdomain: str) -> str:
+        label = subdomain.strip().lower()
+        if not LABEL.fullmatch(label):
+            raise PublishError("Use one name: letters, digits and dashes")
+        hostname = settings.host(label)
+        if len(hostname.split(".", 1)[0]) > 63:
+            raise PublishError(f"{hostname} is too long. Use a shorter name")
+        return hostname
+
+    async def edit(
+        self, hostname: str, subdomain: str, *, protect: bool, target: str | None = None
+    ) -> PublicHostname | None:
+        """Rename an app's or mapping's address, or change who may open it and, for a
+        mapping, where it leads. A new name is made before the old one is removed."""
+        async with self.lock:
+            settings = settings_of(self._app)
+            row = next(
+                (r for r in self.rows() if r.hostname == hostname and r.app_name != ATHENA), None
+            )
+            if row is None:
+                return None
+            mapping = row.app_name == MAPPING
+            target = (target or row.target) if mapping else None
+            new = self._hostname(settings, subdomain)
+            if new != hostname:
+                made = await self._publish(
+                    row.app_name, subdomain, protect=protect, target=target, replacing=hostname
+                )
+                account = await asyncio.to_thread(connect, settings, cleanup=True)
+                await asyncio.to_thread(self._remove, account, row)
+                return made
+            if protect and not settings.emails:
+                raise PublishError("Add the emails that may sign in, or turn protection off")
+            account = await asyncio.to_thread(connect, settings)
+            await asyncio.to_thread(self._protect, account, row, protect, settings.emails)
+            if mapping and target != row.target:
+                await asyncio.to_thread(account.set_rule, hostname, target)
+                row.target = target
+            row.auto = False  # edited by hand: "publish every app" leaves it alone
+            self._save(row)
+            return row
+
+    def _protect(
+        self, account: Account, row: PublicHostname, protect: bool, emails: list[str]
+    ) -> None:
+        """Put Cloudflare Access in front of an address, or take it away."""
+        if protect == row.protected:
+            return
+        if protect:
+            made = account.call(
+                "POST",
+                f"/accounts/{account.account}/access/apps",
+                _access_body(row.hostname, emails),
+            )
+            row.access_id = made["id"]
+        else:
+            self._remove_access(account, row)
+            row.access_id = None
+        row.protected = protect
+        self._save(row)
+
+    async def publish_athena(self, subdomain: str, *, protect: bool) -> PublicHostname:
+        """Give Athena the address `subdomain`, on the tunnel that's set up. Earlier ones
+        stay until removed: they may be how the admin got here."""
+        async with self.lock:
+            settings = settings_of(self._app)
+            hostname = self._hostname(settings, subdomain)
+            if protect and not settings.emails:
+                raise PublishError("Add the emails that may sign in, or turn protection off")
+            rows = self.rows()
+            current = next((r for r in rows if r.hostname == hostname), None)
+            if current is not None and current.app_name != ATHENA:
+                raise PublishError(f"{hostname} is already in use")
+            account = await asyncio.to_thread(connect, settings)
+            row = await asyncio.to_thread(
+                self._publish_athena, account, hostname, current, settings.athena_host
+            )
+            await asyncio.to_thread(self._protect, account, row, protect, settings.emails)
+            self._set_athena_host(hostname)
+            return row
+
+    def _set_athena_host(self, hostname: str) -> None:
+        store = self._app.state.settings_file
+        system = system_settings.load(store)
+        system.tunnel_config = {**system.tunnel_config, "domain": hostname}
+        system_settings.save(store, system)
+
     def _check_free(self, account: Account, hostname: str) -> None:
         _, rules = account.rules()
         if account.records(hostname) or any(r.get("hostname") == hostname for r in rules):
@@ -351,9 +459,11 @@ class Publisher:
         ports = local_ports(self._app, settings.model_copy(update={"tunnel_ports": {}}))
         return f"http://127.0.0.1:{ports['']}"
 
-    async def setup_tunnel(self, name: str, log_line: Callable[[str], Awaitable[None]]) -> str:
-        """Make the tunnel `name` (or reuse one Athena made) and give Athena its address on
-        it. Returns Athena's URL.
+    async def setup_tunnel(
+        self, name: str, log_line: Callable[[str], Awaitable[None]], *, existing: bool = False
+    ) -> str:
+        """Make the tunnel `name` (or reuse one Athena made, or with `existing` any one in
+        the account) and give Athena its address on it. Returns Athena's URL.
 
         The tunnel settings are saved last, so a failure leaves the working tunnel as it
         was. Athena's earlier addresses stay until the admin removes them: the new one may
@@ -362,19 +472,24 @@ class Publisher:
             settings = settings_of(self._app)
             if not settings.token or not settings.domain:
                 raise PublishError("Save the API token and choose a domain first")
-            hostname = settings.host(ATHENA_LABEL)
+            rows = self.rows()
+            # Athena keeps the name the admin gave it.
+            mine = any(r.app_name == ATHENA and r.hostname == settings.athena_host for r in rows)
+            label = settings.label_of(settings.athena_host) if mine else None
+            hostname = settings.host(label or ATHENA_LABEL)
             if len(hostname.split(".", 1)[0]) > 63:
                 raise PublishError(f"{hostname} is too long. Use a shorter base domain")
-            rows = self.rows()
             current = next((r for r in rows if r.hostname == hostname), None)
             if current is not None and current.app_name != ATHENA:
                 raise PublishError(f"{hostname} is already in use by {current.app_name}")
             if name != settings.tunnel_name and any(r.app_name != ATHENA for r in rows):
                 raise PublishError("Remove the apps' public addresses before changing the tunnel")
             zone, owner = await asyncio.to_thread(zone_for, settings)
-            tunnel, run_token = await self._tunnel(settings, owner, name, log_line)
+            tunnel, run_token = await self._tunnel(settings, owner, name, log_line, existing)
             account = Account(settings.token, zone, owner, tunnel, settings.domain)
-            await asyncio.to_thread(self._publish_athena, account, hostname, current)
+            await asyncio.to_thread(
+                self._publish_athena, account, hostname, current, settings.athena_host
+            )
             self._store_tunnel(name, run_token, hostname)
             for old in rows:
                 if old.app_name == ATHENA and old.hostname != hostname and old.record_id:
@@ -391,10 +506,13 @@ class Publisher:
         owner: str,
         name: str,
         log_line: Callable[[str], Awaitable[None]],
+        existing: bool,
     ) -> tuple[str, str]:
         """(tunnel id, run token)."""
         tunnel = await asyncio.to_thread(find_tunnel, settings.token, owner, name)
         path = f"/accounts/{owner}/cfd_tunnel"
+        if tunnel is None and existing:
+            raise PublishError(f"There is no tunnel named {name}")
         if tunnel is None:
             await log_line(f"Creating the tunnel {name}")
             made = await asyncio.to_thread(
@@ -408,22 +526,38 @@ class Publisher:
             # At once: a retry must know this tunnel is Athena's.
             self._remember_tunnel(tunnel)
         elif tunnel not in settings.tunnel_ids:
-            raise PublishError(f"Your account already has a tunnel named {name}. Pick another name")
+            if not existing:
+                raise PublishError(
+                    f"Your account already has a tunnel named {name}. Choose it from the list"
+                )
+            self._remember_tunnel(tunnel)
         run_token = await asyncio.to_thread(
             cloudflare_api.call, settings.token, "GET", f"{path}/{tunnel}/token"
         )
         return tunnel, run_token
 
     def _publish_athena(
-        self, account: Account, hostname: str, current: PublicHostname | None
-    ) -> None:
+        self, account: Account, hostname: str, current: PublicHostname | None, typed: str
+    ) -> PublicHostname:
+        """`typed`: the address stored for Athena, which the admin may have set up by hand.
+        What already leads to this tunnel under it is taken over."""
         if current is not None and current.record_id:
             self._follow(account, current, self._athena_url())
-            return
+            return current
+        record_id = None
         if current is None:
-            self._check_free(account, hostname)
-        row = PublicHostname(hostname=hostname, app_name=ATHENA, protected=False)
+            records = account.records(hostname) if hostname == typed else []
+            if records and all(r.get("content") == account.target for r in records):
+                record_id = records[0]["id"]
+            elif hostname != typed or records:
+                self._check_free(account, hostname)
+        row = PublicHostname(
+            hostname=hostname, app_name=ATHENA, protected=False, record_id=record_id
+        )
         self._save(row)
+        if record_id:
+            account.set_rule(hostname, self._athena_url())
+            return row
         try:
             self._create(account, row, self._athena_url(), [])
         except (CloudflareError, PublishError):
@@ -432,15 +566,44 @@ class Publisher:
             except (CloudflareError, PublishError):
                 log.warning("Couldn't undo publishing %s", hostname, exc_info=True)
             raise
+        return row
 
     def _follow(self, account: Account, row: PublicHostname, upstream: str) -> None:
-        """Keep the rule and the record of an address Athena made on the current tunnel."""
+        """Keep the rule and the record of an address Athena made on the current tunnel,
+        making the record again if it was deleted."""
         account.set_rule(row.hostname, upstream)
-        if row.record_id:
+        if not row.record_id:
+            return
+        if account.records(row.hostname):
             account.retarget(row.hostname, row.record_id)
+        else:
+            row.record_id = account.add_record(row.hostname)
+            self._save(row)
+
+    async def check(self) -> list[tuple[str, bool, bool]]:
+        """Per address: (hostname, its DNS record leads to the tunnel, the tunnel routes
+        it), as Cloudflare says now rather than as Athena remembers it."""
+        rows = self.rows()
+        if not rows:
+            return []
+        account = await asyncio.to_thread(connect, settings_of(self._app), cleanup=True)
+
+        def look() -> list[tuple[str, bool, bool]]:
+            _, rules = account.rules()
+            routed = {r.get("hostname") for r in rules}
+            return [
+                (
+                    row.hostname,
+                    any(r.get("content") == account.target for r in account.records(row.hostname)),
+                    row.hostname in routed,
+                )
+                for row in rows
+            ]
+
+        return await asyncio.to_thread(look)
 
     async def remove_athena(self, hostname: str) -> bool:
-        """Take down an earlier address of Athena's."""
+        """Take down an address of Athena's."""
         async with self.lock:
             settings = settings_of(self._app)
             row = next(
@@ -448,10 +611,10 @@ class Publisher:
             )
             if row is None:
                 return False
-            if hostname == settings.athena_host:
-                raise PublishError(f"{hostname} is the address Athena uses now")
             account = await asyncio.to_thread(connect, settings, cleanup=True)
             await asyncio.to_thread(self._remove, account, row)
+            if hostname == settings.athena_host:
+                self._set_athena_host("")
             return True
 
     def _remember_tunnel(self, tunnel_id: str) -> None:
@@ -486,12 +649,7 @@ class Publisher:
             row.access_id = made["id"]
             self._save(row)
         account.set_rule(row.hostname, upstream)
-        record = account.call(
-            "POST",
-            f"/zones/{account.zone_of(row.hostname)}/dns_records",
-            {"type": "CNAME", "proxied": True, "name": row.hostname, "content": account.target},
-        )
-        row.record_id = record["id"]
+        row.record_id = account.add_record(row.hostname)
         self._save(row)
 
     def _remove(self, account: Account, row: PublicHostname) -> None:
