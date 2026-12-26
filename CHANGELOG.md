@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.0-rc.24](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.23...v0.1.0-rc.24) (2026-12-26)
+
+
+### Features
+
+* **tunnel:** one place for Cloudflare settings, one address format ([#509](https://github.com/PrometheanForgeStudio/athena/issues/509)) ([feeb5f8](https://github.com/PrometheanForgeStudio/athena/commit/feeb5f8557829cdc66dcde620a38c3b29cbaa63c))
+
+
+### Bug Fixes
+
+* **tunnel:** show the port mappings only with Tailscale selected ([#511](https://github.com/PrometheanForgeStudio/athena/issues/511)) ([3e54d5b](https://github.com/PrometheanForgeStudio/athena/commit/3e54d5b6f59ae384e07bdbbb0933253f33b6786e))
+
 ## [0.1.0-rc.23](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.22...v0.1.0-rc.23) (2026-12-26)
 
 

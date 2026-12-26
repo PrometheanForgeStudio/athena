@@ -150,7 +150,7 @@ wheels = [
 
 [[package]]
 name = "athena-server"
-version = "0.1.0-rc.23"
+version = "0.1.0-rc.24"
 source = { editable = "." }
 dependencies = [
     { name = "a2wsgi" },
