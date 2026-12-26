@@ -143,6 +143,20 @@ def test_cloud_needs_a_session(tmp_path: Path) -> None:
         assert client.get("/api/cloud/remotes").status_code == 401
 
 
+def test_rclone_can_be_installed_while_missing(tmp_path: Path, monkeypatch) -> None:
+    async def fake(data_dir, log_line, transport=None):
+        await log_line("Installed rclone")
+
+    monkeypatch.setattr("athena.cloud.install.install_rclone", fake)
+    with TestClient(_app(tmp_path, ready=False)) as client:
+        csrf = client.post(
+            "/api/auth/setup", json={"username": "admin", "password": "correct horse battery"}
+        ).json()["csrf_token"]
+        response = client.post("/api/cloud/install", headers={"X-CSRF-Token": csrf})
+        assert response.status_code == 202, response.text
+        assert _wait(client, response.json()["id"])["status"] == "succeeded"
+
+
 def test_rclone_missing_at_call_time(tmp_path: Path) -> None:
     rclone = Rclone(tmp_path / "data", binary=lambda: None)
     with TestClient(_app(tmp_path, rclone)) as client:

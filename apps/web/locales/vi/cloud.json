@@ -5,7 +5,6 @@
     "title": "Lưu trữ đám mây cần rclone",
     "missing": "rclone chưa được cài đặt trên máy chủ này",
     "description": "{{detail}} Athena dùng rclone để kết nối với Google Drive, OneDrive, Dropbox, S3 và nhiều dịch vụ khác.",
-    "install": "Cài đặt rclone trên máy chủ",
     "redetect": "Dò lại"
   },
   "view": {

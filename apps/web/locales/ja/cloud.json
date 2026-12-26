@@ -5,7 +5,6 @@
     "title": "クラウドストレージには rclone が必要です",
     "missing": "このホストに rclone がインストールされていません",
     "description": "{{detail}} Athena は rclone を使って Google Drive、OneDrive、Dropbox、S3 などに接続します。",
-    "install": "サーバーに rclone をインストール",
     "redetect": "再検出"
   },
   "view": {

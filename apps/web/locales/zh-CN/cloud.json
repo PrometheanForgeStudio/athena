@@ -5,7 +5,6 @@
     "title": "云存储需要 rclone",
     "missing": "此主机未安装 rclone",
     "description": "{{detail}} Athena 使用 rclone 连接 Google Drive、OneDrive、Dropbox、S3 等众多存储。",
-    "install": "在服务器上安装 rclone",
     "redetect": "重新检测"
   },
   "view": {

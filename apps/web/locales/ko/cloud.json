@@ -5,7 +5,6 @@
     "title": "클라우드 스토리지에는 rclone이 필요해요",
     "missing": "이 호스트에 rclone이 설치되어 있지 않아요",
     "description": "{{detail}} Athena는 rclone으로 Google Drive, OneDrive, Dropbox, S3 등 다양한 스토리지에 연결해요.",
-    "install": "서버에 rclone 설치",
     "redetect": "다시 감지"
   },
   "view": {

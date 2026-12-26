@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import logging
+import os
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -103,6 +104,11 @@ def create_app(
     rclone: Rclone | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
+    # Programs Athena installs itself (rclone). Last, so the host's own copies win.
+    bin_dir = str(settings.data_dir / "bin")
+    path = os.environ.get("PATH", os.defpath)
+    if bin_dir not in path.split(os.pathsep):
+        os.environ["PATH"] = f"{path}{os.pathsep}{bin_dir}"
     if settings.log_to_file:
         setup_logging(settings.data_dir)
     store = capability_store or CapabilityStore()
@@ -273,6 +279,7 @@ def create_app(
     app.include_router(smb_api.router, prefix="/api", dependencies=[require_admin])
     app.include_router(nfs_api.router, prefix="/api", dependencies=[require_admin])
     app.include_router(mounts_api.router, prefix="/api", dependencies=[require_admin])
+    app.include_router(cloud_api.setup_router, prefix="/api", dependencies=[require_admin])
     app.include_router(cloud_api.router, prefix="/api", dependencies=[require_admin])
     app.include_router(webdav_api.router, prefix="/api", dependencies=[require_admin])
     app.include_router(
