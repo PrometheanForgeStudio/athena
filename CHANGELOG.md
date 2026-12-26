@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-rc.23](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.22...v0.1.0-rc.23) (2026-12-26)
+
+
+### Features
+
+* **tunnel:** custom Cloudflare mappings, audit fixes and a regrouped Remote access page ([#507](https://github.com/PrometheanForgeStudio/athena/issues/507)) ([cfb019d](https://github.com/PrometheanForgeStudio/athena/commit/cfb019d5709f14a2c20be2590c113a6adeaf239a))
+
 ## [0.1.0-rc.22](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.21...v0.1.0-rc.22) (2026-12-26)
 
 

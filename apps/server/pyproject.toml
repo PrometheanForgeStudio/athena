@@ -1,6 +1,6 @@
 [project]
 name = "athena-server"
-version = "0.1.0-rc.22"
+version = "0.1.0-rc.23"
 description = "Athena: self-hosted home server dashboard for Linux, macOS and Windows"
 readme = "README.md"
 license = "Apache-2.0"

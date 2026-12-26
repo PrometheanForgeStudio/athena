@@ -53,11 +53,11 @@ irm https://github.com/PrometheanForgeStudio/athena/releases/latest/download/ins
 **Until 0.1.0 ships** only release candidates are published, and GitHub's `releases/latest` skips them, so the commands above answer 404. The installer also re-queries `releases/latest` at runtime, so you must pin the candidate with `--version` (it otherwise falls back to an older published rc):
 
 ```bash
-curl -fsSL https://github.com/PrometheanForgeStudio/athena/releases/download/v0.1.0-rc.22/install.sh | bash -s -- --version 0.1.0-rc.10 # x-release-please-version
+curl -fsSL https://github.com/PrometheanForgeStudio/athena/releases/download/v0.1.0-rc.23/install.sh | bash -s -- --version 0.1.0-rc.10 # x-release-please-version
 ```
 
 ```powershell
-irm https://github.com/PrometheanForgeStudio/athena/releases/download/v0.1.0-rc.22/install.ps1 | iex -Version 0.1.0-rc.10 # x-release-please-version
+irm https://github.com/PrometheanForgeStudio/athena/releases/download/v0.1.0-rc.23/install.ps1 | iex -Version 0.1.0-rc.10 # x-release-please-version
 ```
 
 Then open `http://<your-server-ip>:8420`. The first visit asks you to create the administrator account. Run the script with `--help` (or `-Help` on Windows) to see options such as a specific version, a dry run, or uninstall. The installer checks the wheel against the release's `SHA256SUMS` before installing it.
