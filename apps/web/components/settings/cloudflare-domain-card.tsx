@@ -107,7 +107,7 @@ export function CloudflareDomainCard({
       if (data) setTunnels(data)
       else setError(errorMessage(err))
     })
-  }, [publishing.token_set, publishing.domain])
+  }, [publishing.token_set, publishing.domain, publishing.tunnel_name])
 
   const dirty =
     token !== "" || domain !== publishing.domain || base !== publishing.base

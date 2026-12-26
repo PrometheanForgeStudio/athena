@@ -824,3 +824,13 @@ def test_a_record_deleted_in_cloudflare_is_reported_and_repaired(
     assert client.post("/api/publish/sync").status_code == 200
 
     assert client.get("/api/publish/check").json() == [ok]
+
+
+def test_the_last_email_cannot_be_removed_while_athena_is_protected(
+    client: TestClient, cf: FakeCloudflare
+) -> None:
+    by_hand(client, "athena-mac.example.com")
+    assert athena(client, protect=True).status_code == 200
+
+    assert client.put("/api/publish", json={"emails": []}).status_code == 409
+    assert client.get("/api/publish").json()["emails"] == ["me@x.io"]

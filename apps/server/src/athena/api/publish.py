@@ -203,7 +203,7 @@ async def set_publishing(
         emails = [e.strip().lower() for e in body.emails if e.strip()]
         if any(not re.match(_EMAIL, e) for e in emails):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter valid emails")
-        protected = any(r.protected and r.app_name != publish.ATHENA for r in rows)
+        protected = any(r.protected for r in rows)  # Athena's own address too
         if not emails and protected:
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
