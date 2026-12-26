@@ -53,6 +53,28 @@
       "problemMatcher": ["$tsc"]
     },
     {
+      // Waits until launchd has let go, or the port is still taken.
+      "label": "installed: stop",
+      "detail": "Unload the installed Athena service (macOS)",
+      "type": "shell",
+      "command": "s=gui/$(id -u)/io.github.tiagozaccaro.athena; launchctl bootout $s 2>/dev/null; i=0; while launchctl print $s >/dev/null 2>&1 && [ $i -lt 60 ]; do sleep 0.5; i=$((i+1)); done",
+      "problemMatcher": []
+    },
+    {
+      "label": "installed: start",
+      "detail": "Load the installed Athena service again (macOS)",
+      "type": "shell",
+      "command": "launchctl bootstrap gui/$(id -u) \"$HOME/Library/LaunchAgents/io.github.tiagozaccaro.athena.plist\"",
+      "problemMatcher": []
+    },
+    {
+      // Built first, so the installed one is down for as short as possible.
+      "label": "installed: build and stop",
+      "dependsOn": ["build: all", "installed: stop"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
       "label": "serve: release (:8421)",
       "detail": "Builds, then serves apps/web/out from the Python server, data in .dev-data/release",
       "type": "shell",
