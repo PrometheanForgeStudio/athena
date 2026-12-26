@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-rc.26](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.25...v0.1.0-rc.26) (2026-12-26)
+
+
+### Bug Fixes
+
+* **packages:** list and remove winget sources without a flag winget rejects ([#524](https://github.com/PrometheanForgeStudio/athena/issues/524)) ([8176b5b](https://github.com/PrometheanForgeStudio/athena/commit/8176b5b2363fcce9af448342e573c1257b34a37a))
+
 ## [0.1.0-rc.25](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.24...v0.1.0-rc.25) (2026-12-26)
 
 
