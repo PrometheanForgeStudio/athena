@@ -40,6 +40,7 @@ import {
   type Subject,
 } from "@/components/apps/public-address-dialog"
 import type { Publishing } from "@/components/settings/cloudflare-settings"
+import { addressSuffix } from "@/lib/publish-address"
 
 type Row = {
   key: string
@@ -122,6 +123,11 @@ export function CloudflareAddressesCard({
     ...new Set([...publishing.app_names, ...published.map((a) => a.app)]),
   ].sort()
 
+  // An address added by hand is called by the name typed for it, not where it leads.
+  const suffix = addressSuffix(publishing.domain, publishing.base)
+  const nameOf = (hostname: string) =>
+    hostname.endsWith(suffix) ? hostname.slice(0, -suffix.length) : hostname
+
   const rows: Row[] = [
     {
       key: "athena",
@@ -170,7 +176,7 @@ export function CloudflareAddressesCard({
       .filter((a) => a.target)
       .map((a): Row => ({
         key: a.hostname,
-        title: a.target ?? "",
+        title: nameOf(a.hostname),
         hostname: a.hostname,
         live: true,
         protected: a.protected,
