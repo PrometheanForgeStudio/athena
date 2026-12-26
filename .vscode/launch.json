@@ -54,6 +54,40 @@
       "console": "integratedTerminal"
     },
     {
+      // The server half of "Full stack: installed data": no web build, `next dev` serves the UI.
+      "name": "Server: installed data, API only (macOS)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "athena",
+      "args": ["serve"],
+      "cwd": "${workspaceFolder}/apps/server",
+      "env": {
+        "ATHENA_SERVE_CHILD": "1",
+        "PATH": "/opt/homebrew/bin:/usr/local/bin:${env:HOME}/.local/bin:${env:PATH}"
+      },
+      "python": "${workspaceFolder}/apps/server/.venv/bin/python",
+      "preLaunchTask": "installed: stop",
+      "postDebugTask": "installed: start",
+      "justMyCode": false,
+      "console": "integratedTerminal",
+      "presentation": { "hidden": true }
+    },
+    {
+      // Proxies /api to the installed Athena's port (80; change it here if yours differs).
+      "name": "Web: next dev on installed data (:3000)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm dev",
+      "cwd": "${workspaceFolder}/apps/web",
+      "env": { "ATHENA_API_ORIGIN": "http://localhost:80" },
+      "serverReadyAction": {
+        "pattern": "- Local:.+(https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "debugWithChrome"
+      },
+      "presentation": { "hidden": true }
+    },
+    {
       "name": "Server: pytest (current file)",
       "type": "debugpy",
       "request": "launch",
@@ -98,6 +132,15 @@
     }
   ],
   "compounds": [
+    {
+      // The installed Athena is stopped while this runs, and started again afterwards.
+      "name": "Full stack: installed data (macOS)",
+      "configurations": [
+        "Server: installed data, API only (macOS)",
+        "Web: next dev on installed data (:3000)"
+      ],
+      "stopAll": true
+    },
     {
       "name": "Full stack: server + web (dev)",
       "configurations": ["Server: athena serve (:8420)", "Web: next dev (:3000)"],

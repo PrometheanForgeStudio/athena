@@ -153,5 +153,8 @@ In VS Code, run **Server: debug installed Athena (macOS)** after `pnpm install` 
 debugger on the installed data and port, and starts the service again when you stop. The data is
 real: a migration from your checkout stays, and the installed release may not start on it.
 
+**Full stack: installed data (macOS)** does the same with `next dev` on :3000 for the web UI, so
+UI edits reload without a build.
+
 To replace the installed version with a local build instead: `bash scripts/build-wheel.sh`, then
 `bash scripts/install.sh --wheel dist/athena_server-*.whl --no-runtime`.
