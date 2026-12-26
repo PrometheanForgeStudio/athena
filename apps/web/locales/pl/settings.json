@@ -178,8 +178,6 @@
       "quickHelp": "Losowy adres trycloudflare.com, który nie wymaga konta. Zmienia się przy każdym uruchomieniu tunelu.",
       "apiToken": "Token tunelu",
       "apiTokenPlaceholder": "Token, który Cloudflare pokazuje dla tego tunelu (nie token API)",
-      "tunnelName": "Nazwa tunelu",
-      "tunnelNameHelp": "Nazwany tunel na Twoim koncie Cloudflare.",
       "domainHelp": "Wymaga rekordu DNS wskazującego na tunel.",
       "byHand": "Skonfiguruj ręcznie"
     },
@@ -462,8 +460,6 @@
     "pickDomain": "Wybierz domenę",
     "base": "Domena bazowa",
     "baseHelp": "Athena otrzyma {{athena}}, aplikacje {{app}}.",
-    "format": "Format adresu",
-    "dotWarning": "Ten format wymaga płatnej usługi Cloudflare Advanced Certificate Manager. Bez niej przeglądarki pokazują błąd certyfikatu.",
     "tunnelName": "Nazwa tunelu",
     "create": "Utwórz tunel i uruchom",
     "createHelp": "Athena utworzy tunel na Twoim koncie Cloudflare, doda jego rekord DNS i uruchomi go.",

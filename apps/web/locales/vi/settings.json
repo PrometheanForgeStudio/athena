@@ -174,8 +174,6 @@
       "quickHelp": "Một địa chỉ trycloudflare.com ngẫu nhiên, không cần tài khoản. Địa chỉ đổi mỗi lần tunnel khởi động.",
       "apiToken": "Token đường hầm",
       "apiTokenPlaceholder": "Token Cloudflare hiển thị cho đường hầm này (không phải token API)",
-      "tunnelName": "Tên tunnel",
-      "tunnelNameHelp": "Tunnel có tên trong tài khoản Cloudflare của bạn.",
       "domainHelp": "Cần một bản ghi DNS trỏ tới tunnel.",
       "byHand": "Thiết lập thủ công"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "Chọn tên miền",
     "base": "Tên miền gốc",
     "baseHelp": "Athena nhận {{athena}}, ứng dụng nhận {{app}}.",
-    "format": "Định dạng địa chỉ",
-    "dotWarning": "Định dạng này cần Advanced Certificate Manager trả phí của Cloudflare. Nếu không có, trình duyệt sẽ báo lỗi chứng chỉ.",
     "tunnelName": "Tên đường hầm",
     "create": "Tạo đường hầm và khởi động",
     "createHelp": "Athena tạo đường hầm trong tài khoản Cloudflare của bạn, thêm bản ghi DNS và khởi động.",

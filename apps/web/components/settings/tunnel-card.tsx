@@ -3,7 +3,6 @@
 import * as React from "react"
 import {
   AlertTriangleIcon,
-  ChevronRightIcon,
   DownloadIcon,
   EyeIcon,
   EyeOffIcon,
@@ -29,11 +28,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@workspace/ui/components/collapsible"
 import {
   Field,
   FieldContent,
@@ -227,49 +221,6 @@ function ProviderConfigForm({
             ))}
           </RadioGroup>
         </FieldSet>
-        {!quickTunnel && (
-          <Collapsible>
-            <CollapsibleTrigger
-              render={<Button variant="ghost" className="self-start" />}
-            >
-              <ChevronRightIcon data-icon="inline-start" />
-              {t("tunnel.cloudflare.byHand")}
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <FieldGroup className="pt-4">
-                <SecretInput
-                  id="cf-api-token"
-                  label={t("tunnel.cloudflare.apiToken")}
-                  value={str("api_token")}
-                  onChange={set("api_token")}
-                  disabled={disabled}
-                  placeholder={secretPlaceholder(
-                    "api_token",
-                    t("tunnel.cloudflare.apiTokenPlaceholder")
-                  )}
-                />
-                <TextField
-                  id="cf-tunnel-name"
-                  label={t("tunnel.cloudflare.tunnelName")}
-                  value={str("tunnel_name")}
-                  onChange={set("tunnel_name")}
-                  disabled={disabled}
-                  placeholder="my-tunnel"
-                  description={t("tunnel.cloudflare.tunnelNameHelp")}
-                />
-                <TextField
-                  id="cf-domain"
-                  label={t("tunnel.customDomain")}
-                  value={str("domain")}
-                  onChange={set("domain")}
-                  disabled={disabled}
-                  placeholder="athena.example.com"
-                  description={t("tunnel.cloudflare.domainHelp")}
-                />
-              </FieldGroup>
-            </CollapsibleContent>
-          </Collapsible>
-        )}
       </>
     )
   }
@@ -773,6 +724,22 @@ export function TunnelCard() {
         !needsInstall && (
           <CloudflareSettings
             quick={quick}
+            byHand={{
+              host: (settings.tunnel_config?.domain as string) ?? "",
+              tokenSet:
+                settings.tunnel_secrets_set?.includes("api_token") ?? false,
+              save: async (next) => {
+                const data = await save(
+                  {
+                    tunnel_provider: provider,
+                    tunnel_config: { ...settings.tunnel_config, ...next },
+                  },
+                  t("tunnel.saved")
+                )
+                if (data) loadDraft(data)
+                return data !== null
+              },
+            }}
             onTunnelChanged={() => void reload()}
           />
         )}

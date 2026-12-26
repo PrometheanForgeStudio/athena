@@ -174,14 +174,13 @@
       "quickHelp": "A random trycloudflare.com address that needs no account. It changes every time the tunnel starts.",
       "apiToken": "Tunnel token",
       "apiTokenPlaceholder": "The token Cloudflare shows for this tunnel (not an API token)",
-      "tunnelName": "Tunnel name",
-      "tunnelNameHelp": "The named tunnel in your Cloudflare account.",
       "domainHelp": "Needs a DNS record pointing at the tunnel.",
-      "byHand": "Set up by hand",
+      "byHand": "I made the tunnel in Cloudflare myself",
       "mode": "Address",
       "own": "Your own domain",
       "ownHelp": "Athena and your apps get addresses that stay the same, on a domain in your Cloudflare account.",
-      "createFirst": "Create the tunnel below first"
+      "createFirst": "Create the tunnel below first",
+      "byHandHelp": "Uses the tunnel name above."
     },
     "tailscale": {
       "tailnet": "Tailnet",
@@ -525,8 +524,8 @@
     "users": "Users"
   },
   "publish": {
-    "title": "App subdomains",
-    "description": "Give apps their own address on your domain through your Cloudflare tunnel.",
+    "title": "Public addresses",
+    "description": "Athena, your apps and any local address, each on a subdomain of your domain.",
     "domain": "Domain",
     "token": "Cloudflare API token",
     "tokenSet": "Stored. Leave empty to keep it",
@@ -550,8 +549,6 @@
     "pickDomain": "Choose a domain",
     "base": "Base domain",
     "baseHelp": "Athena gets {{athena}}, apps get {{app}}.",
-    "format": "Address format",
-    "dotWarning": "This format needs Cloudflare's paid Advanced Certificate Manager. Without it, browsers show a certificate error.",
     "tunnelName": "Tunnel name",
     "create": "Create tunnel and start",
     "createHelp": "Athena creates the tunnel in your Cloudflare account, adds its DNS record and starts it.",
@@ -563,7 +560,7 @@
     "domainDescription": "Connect your Cloudflare account, choose a domain and create the tunnel.",
     "tokenFirst": "Save the API token to list your domains.",
     "needDomain": "Set up your domain and its tunnel first. The apps you choose here are published once it's ready.",
-    "noApps": "Nothing has a public address yet. Add a mapping, use an app's menu, or publish every app.",
+    "noApps": "Nothing is published yet.",
     "retry": "Try again",
     "visit": "Open {{name}}",
     "removeApp": "Remove the address of {{name}}",

@@ -346,3 +346,4 @@ When you finish something, add one short bullet to the end of this file (what, t
 - Cloudflare setup from Athena: tunnel creation, domain picker, base domain in two formats, `athena.<base>`, Cloudflare-only settings (`docs/specs/cloudflare-subdomains.md` part 3).
 - "Publish every app": each app gets its Cloudflare address by itself (`docs/specs/cloudflare-subdomains.md` part 4).
 - Cloudflare audit: turning remote access off stops the tunnel, removed emails lose access, auto-start reports failures and leaves a user's cloudflared service alone, Settings → Remote access regrouped (connection, domain, app addresses), and custom mappings (a subdomain for any local address).
+- Cloudflare settings in one place: by-hand tunnel fields moved to the domain card, Athena's address listed with apps and custom mappings, only the `app-base.domain` format (dot format removed). Branch `feat/cloudflare-one-place`.

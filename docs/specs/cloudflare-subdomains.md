@@ -76,9 +76,10 @@ subdomains, and "Athena's own subdomain is added by hand".
 - **Cloudflare only.** The settings and the "Public address" menu show only when Cloudflare is
   the selected provider.
 - **Domain from a list** (`GET /api/publish/zones`, with the saved API token).
-- **Base domain:** an optional name under the domain (`macos`), written as `dot`
-  (`app.macos.example.com`; needs Cloudflare's paid Advanced Certificate Manager, the UI says
-  so) or `dash` (`app-macos.example.com`; covered by the free certificate).
+- **Base domain:** an optional name under the domain (`macos`), written `app-macos.example.com`,
+  which Cloudflare's free certificate covers. The `app.macos.example.com` format was removed
+  (2026-12-26): it needs the paid Advanced Certificate Manager. Addresses `publish all` made
+  that way are replaced on the next sync; hand-made ones stay until removed.
 - **Tunnel setup** (`POST /api/publish/tunnel`, a job): creates a remotely managed tunnel,
   stores its run token, gives Athena `athena.<base>` (rule and CNAME), and starts it. A tunnel
   with that name that Athena didn't make is refused. Athena's address is a `public_hostnames`

@@ -174,8 +174,6 @@
       "quickHelp": "Een willekeurig trycloudflare.com-adres waarvoor geen account nodig is. Het verandert elke keer dat de tunnel start.",
       "apiToken": "Tunneltoken",
       "apiTokenPlaceholder": "Het token dat Cloudflare voor deze tunnel toont (geen API-token)",
-      "tunnelName": "Tunnelnaam",
-      "tunnelNameHelp": "De benoemde tunnel in je Cloudflare-account.",
       "domainHelp": "Vereist een DNS-record dat naar de tunnel wijst.",
       "byHand": "Handmatig instellen"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "Kies een domein",
     "base": "Basisdomein",
     "baseHelp": "Athena krijgt {{athena}}, apps krijgen {{app}}.",
-    "format": "Adresindeling",
-    "dotWarning": "Deze indeling vereist de betaalde Advanced Certificate Manager van Cloudflare. Zonder die tonen browsers een certificaatfout.",
     "tunnelName": "Tunnelnaam",
     "create": "Tunnel maken en starten",
     "createHelp": "Athena maakt de tunnel in je Cloudflare-account, voegt het DNS-record toe en start hem.",

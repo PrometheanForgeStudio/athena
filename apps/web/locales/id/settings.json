@@ -174,8 +174,6 @@
       "quickHelp": "Alamat trycloudflare.com acak yang tidak memerlukan akun. Berubah setiap tunnel dimulai.",
       "apiToken": "Token tunnel",
       "apiTokenPlaceholder": "Token yang ditampilkan Cloudflare untuk tunnel ini (bukan token API)",
-      "tunnelName": "Nama tunnel",
-      "tunnelNameHelp": "Tunnel bernama di akun Cloudflare Anda.",
       "domainHelp": "Memerlukan record DNS yang mengarah ke tunnel.",
       "byHand": "Atur manual"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "Pilih domain",
     "base": "Domain dasar",
     "baseHelp": "Athena mendapat {{athena}}, aplikasi mendapat {{app}}.",
-    "format": "Format alamat",
-    "dotWarning": "Format ini memerlukan Advanced Certificate Manager berbayar dari Cloudflare. Tanpanya, browser menampilkan galat sertifikat.",
     "tunnelName": "Nama tunnel",
     "create": "Buat tunnel dan jalankan",
     "createHelp": "Athena membuat tunnel di akun Cloudflare Anda, menambahkan data DNS-nya, lalu menjalankannya.",

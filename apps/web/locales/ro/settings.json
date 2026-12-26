@@ -176,8 +176,6 @@
       "quickHelp": "O adresă trycloudflare.com aleatorie, care nu necesită cont. Se schimbă la fiecare pornire a tunelului.",
       "apiToken": "Token de tunel",
       "apiTokenPlaceholder": "Tokenul pe care Cloudflare îl arată pentru acest tunel (nu un token API)",
-      "tunnelName": "Numele tunelului",
-      "tunnelNameHelp": "Tunelul cu nume din contul tău Cloudflare.",
       "domainHelp": "Necesită o înregistrare DNS care indică spre tunel.",
       "byHand": "Configurare manuală"
     },
@@ -459,8 +457,6 @@
     "pickDomain": "Alegeți un domeniu",
     "base": "Domeniu de bază",
     "baseHelp": "Athena primește {{athena}}, aplicațiile {{app}}.",
-    "format": "Formatul adresei",
-    "dotWarning": "Acest format necesită Advanced Certificate Manager de la Cloudflare, contra cost. Fără el, browserele afișează o eroare de certificat.",
     "tunnelName": "Numele tunelului",
     "create": "Creează tunelul și pornește",
     "createHelp": "Athena creează tunelul în contul dvs. Cloudflare, adaugă înregistrarea DNS și îl pornește.",

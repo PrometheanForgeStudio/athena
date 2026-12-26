@@ -54,8 +54,6 @@ class Settings:
     """What still has to be set up: "tunnel", "domain", "token"."""
     base: str = ""
     """A name under the domain that every address carries, such as `macos`."""
-    format: str = "dot"
-    """`dot`: `app.macos.example.com`. `dash`: `app-macos.example.com`."""
     tunnel_ids: tuple[str, ...] = ()
     """The tunnels Athena made."""
     enabled: bool = False
@@ -69,11 +67,9 @@ class Settings:
     emails_pending: bool = False
 
     def host(self, label: str) -> str:
-        """The address `label` gets."""
-        if not self.base:
-            return f"{label}.{self.domain}"
-        separator = "-" if self.format == "dash" else "."
-        return f"{label}{separator}{self.base}.{self.domain}"
+        """The address `label` gets: one level under the domain, which Cloudflare's free
+        certificate covers (`app-macos.example.com`)."""
+        return f"{label}-{self.base}.{self.domain}" if self.base else f"{label}.{self.domain}"
 
 
 def settings_of(app: FastAPI) -> Settings:
@@ -95,7 +91,6 @@ def settings_of(app: FastAPI) -> Settings:
         athena_host=str(config.get("domain") or "").lower(),
         missing=[name for name, there in needed if not there],
         base=str(config.get("publish_base") or ""),
-        format=str(config.get("publish_format") or "dot"),
         enabled=system.tunnel_enabled,
         publish_all=bool(config.get("publish_all")),
         protect_all=not config.get("publish_all_open"),
@@ -606,6 +601,8 @@ class Publisher:
             not settings.publish_all
             or row.protected != settings.protect_all
             or row.app_name in settings.excluded
+            # Made in the retired `app.base.domain` format: replaced.
+            or row.hostname != settings.host(default_label(row.app_name))
         )
 
     async def needs_sync(self) -> bool:

@@ -174,8 +174,6 @@
       "quickHelp": "Hesap gerektirmeyen rastgele bir trycloudflare.com adresi. Tünel her başladığında değişir.",
       "apiToken": "Tünel belirteci",
       "apiTokenPlaceholder": "Cloudflare'in bu tünel için gösterdiği belirteç (API belirteci değil)",
-      "tunnelName": "Tünel adı",
-      "tunnelNameHelp": "Cloudflare hesabınızdaki adlandırılmış tünel.",
       "domainHelp": "Tünele işaret eden bir DNS kaydı gerekir.",
       "byHand": "Elle kur"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "Bir alan adı seçin",
     "base": "Temel alan adı",
     "baseHelp": "Athena {{athena}}, uygulamalar {{app}} adresini alır.",
-    "format": "Adres biçimi",
-    "dotWarning": "Bu biçim Cloudflare'in ücretli Advanced Certificate Manager hizmetini gerektirir. Onsuz tarayıcılar sertifika hatası gösterir.",
     "tunnelName": "Tünel adı",
     "create": "Tüneli oluştur ve başlat",
     "createHelp": "Athena tüneli Cloudflare hesabınızda oluşturur, DNS kaydını ekler ve başlatır.",

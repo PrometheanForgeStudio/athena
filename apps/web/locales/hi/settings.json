@@ -174,8 +174,6 @@
       "quickHelp": "trycloudflare.com का एक रैंडम पता जिसके लिए खाते की ज़रूरत नहीं। यह हर बार टनल शुरू होने पर बदलता है।",
       "apiToken": "टनल टोकन",
       "apiTokenPlaceholder": "इस टनल के लिए Cloudflare जो टोकन दिखाता है (API टोकन नहीं)",
-      "tunnelName": "टनल का नाम",
-      "tunnelNameHelp": "आपके Cloudflare खाते में नामित टनल।",
       "domainHelp": "टनल की ओर इशारा करने वाला DNS रिकॉर्ड चाहिए।",
       "byHand": "हाथ से सेट करें"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "डोमेन चुनें",
     "base": "बेस डोमेन",
     "baseHelp": "Athena को {{athena}} और ऐप्स को {{app}} मिलता है।",
-    "format": "पते का प्रारूप",
-    "dotWarning": "इस प्रारूप के लिए Cloudflare का सशुल्क Advanced Certificate Manager चाहिए। इसके बिना ब्राउज़र प्रमाणपत्र त्रुटि दिखाते हैं।",
     "tunnelName": "टनल का नाम",
     "create": "टनल बनाएँ और शुरू करें",
     "createHelp": "Athena आपके Cloudflare खाते में टनल बनाता है, उसका DNS रिकॉर्ड जोड़ता है और उसे शुरू करता है।",

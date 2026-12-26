@@ -16961,21 +16961,6 @@
             ],
             "title": "Base"
           },
-          "format": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "dot",
-                  "dash"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Format"
-          },
           "emails": {
             "anyOf": [
               {
@@ -17062,14 +17047,6 @@
             "type": "string",
             "title": "Base"
           },
-          "format": {
-            "type": "string",
-            "enum": [
-              "dot",
-              "dash"
-            ],
-            "title": "Format"
-          },
           "athena_url": {
             "anyOf": [
               {
@@ -17149,7 +17126,6 @@
           "missing",
           "domain",
           "base",
-          "format",
           "athena_url",
           "old_athena_urls",
           "tunnel_name",

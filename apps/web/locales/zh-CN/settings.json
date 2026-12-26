@@ -174,8 +174,6 @@
       "quickHelp": "随机的 trycloudflare.com 地址，无需账户。每次隧道启动时都会变化。",
       "apiToken": "隧道令牌",
       "apiTokenPlaceholder": "Cloudflare 为该隧道显示的令牌（不是 API 令牌）",
-      "tunnelName": "隧道名称",
-      "tunnelNameHelp": "你的 Cloudflare 账户中的命名隧道。",
       "domainHelp": "需要一条指向该隧道的 DNS 记录。",
       "byHand": "手动设置"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "选择域名",
     "base": "基础域名",
     "baseHelp": "Athena 使用 {{athena}}，应用使用 {{app}}。",
-    "format": "地址格式",
-    "dotWarning": "此格式需要 Cloudflare 的付费服务 Advanced Certificate Manager，否则浏览器会显示证书错误。",
     "tunnelName": "隧道名称",
     "create": "创建隧道并启动",
     "createHelp": "Athena 会在你的 Cloudflare 账户中创建隧道、添加 DNS 记录并启动。",
