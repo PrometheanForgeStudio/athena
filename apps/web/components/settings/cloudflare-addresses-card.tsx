@@ -210,7 +210,7 @@ export function CloudflareAddressesCard({
                       />
                     ) : null}
                   </ItemTitle>
-                  <ItemDescription className="break-all">
+                  <ItemDescription className="line-clamp-none break-all">
                     {row.hostname ? (
                       <span className="font-mono">{row.hostname}</span>
                     ) : (
