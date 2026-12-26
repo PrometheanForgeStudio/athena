@@ -95,3 +95,16 @@ Parts: 3. base domain, zone list, tunnel setup, Athena's address, Cloudflare-onl
 
 A subdomain for any local `http(s)://host:port`, not only an app's (a second port, a service
 Athena doesn't run). Same Access protection, record and cleanup; kept until removed.
+
+## Round 3 (asked for 2026-12-26)
+
+- Athena's address works like an app's: `PUT /api/publish/athena` creates or renames it on the
+  configured tunnel (also one made by hand, whose typed address was never created in Cloudflare;
+  a record already leading to the tunnel is taken over). It can be protected and removed, except
+  from a session on that address.
+- Addresses can be edited (`PUT /api/publish/addresses/{hostname}`); a new name is made before
+  the old one is removed.
+- A tunnel already in the account can be chosen (`GET /api/publish/tunnels`, `existing: true`).
+  Its other routes stay Athena's to leave alone, as before.
+- `GET /api/publish/check` asks Cloudflare for each address's record and route; sync recreates a
+  deleted record.

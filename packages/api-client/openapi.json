@@ -3845,6 +3845,32 @@
         }
       }
     },
+    "/api/publish/check": {
+      "get": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Check Addresses",
+        "description": "Ask Cloudflare whether each address is really there.",
+        "operationId": "checkPublicAddresses",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AddressCheckOut"
+                  },
+                  "type": "array",
+                  "title": "Response Checkpublicaddresses"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/publish/zones": {
       "get": {
         "tags": [
@@ -3864,6 +3890,32 @@
                   },
                   "type": "array",
                   "title": "Response Listpublishingzones"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/publish/tunnels": {
+      "get": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "List Tunnels",
+        "description": "The tunnels in the account of the chosen domain.",
+        "operationId": "listCloudflareTunnels",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response Listcloudflaretunnels"
                 }
               }
             }
@@ -3913,13 +3965,108 @@
         }
       }
     },
+    "/api/publish/athena": {
+      "put": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Publish Athena",
+        "description": "Create or rename Athena's own address.",
+        "operationId": "publishAthena",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AthenaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/publish/addresses/{hostname}": {
+      "put": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Edit Address",
+        "description": "Rename an app's or mapping's address, or change its protection or target.",
+        "operationId": "editPublicAddress",
+        "parameters": [
+          {
+            "name": "hostname",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Hostname"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/publish/athena/{hostname}": {
       "delete": {
         "tags": [
           "publish"
         ],
         "summary": "Remove Athena Address",
-        "description": "Take down an earlier address of Athena's.",
+        "description": "Take down an address of Athena's.",
         "operationId": "removeAthenaAddress",
         "parameters": [
           {
@@ -10137,6 +10284,61 @@
   },
   "components": {
     "schemas": {
+      "AddressCheckOut": {
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "title": "Hostname"
+          },
+          "dns": {
+            "type": "boolean",
+            "title": "Dns"
+          },
+          "route": {
+            "type": "boolean",
+            "title": "Route"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hostname",
+          "dns",
+          "route"
+        ],
+        "title": "AddressCheckOut"
+      },
+      "AddressIn": {
+        "properties": {
+          "subdomain": {
+            "type": "string",
+            "maxLength": 63,
+            "minLength": 1,
+            "title": "Subdomain"
+          },
+          "protect": {
+            "type": "boolean",
+            "title": "Protect"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subdomain",
+          "protect"
+        ],
+        "title": "AddressIn"
+      },
       "AiSettings": {
         "properties": {
           "default_model": {
@@ -10755,6 +10957,26 @@
         },
         "type": "object",
         "title": "ApprovalsIn"
+      },
+      "AthenaIn": {
+        "properties": {
+          "subdomain": {
+            "type": "string",
+            "maxLength": 63,
+            "minLength": 1,
+            "title": "Subdomain"
+          },
+          "protect": {
+            "type": "boolean",
+            "title": "Protect",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "subdomain"
+        ],
+        "title": "AthenaIn"
       },
       "AuditEntryOut": {
         "properties": {
@@ -17047,6 +17269,14 @@
             "type": "string",
             "title": "Base"
           },
+          "athena_host": {
+            "type": "string",
+            "title": "Athena Host"
+          },
+          "athena_protected": {
+            "type": "boolean",
+            "title": "Athena Protected"
+          },
           "athena_url": {
             "anyOf": [
               {
@@ -17126,6 +17356,8 @@
           "missing",
           "domain",
           "base",
+          "athena_host",
+          "athena_protected",
           "athena_url",
           "old_athena_urls",
           "tunnel_name",
@@ -19246,6 +19478,11 @@
             "minLength": 1,
             "pattern": "^[A-Za-z0-9][A-Za-z0-9 _.-]*$",
             "title": "Name"
+          },
+          "existing": {
+            "type": "boolean",
+            "title": "Existing",
+            "default": false
           }
         },
         "type": "object",

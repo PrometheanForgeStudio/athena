@@ -2,9 +2,15 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { ExternalLinkIcon, LockIcon, Trash2Icon } from "lucide-react"
+import {
+  ExternalLinkIcon,
+  LockIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "lucide-react"
 
-import { api, errorMessage } from "@workspace/api-client"
+import { api, errorMessage, type Schemas } from "@workspace/api-client"
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -14,25 +20,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card"
-import { Checkbox } from "@workspace/ui/components/checkbox"
 import {
   Field,
   FieldContent,
-  FieldDescription,
   FieldError,
   FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSeparator,
-  FieldSet,
 } from "@workspace/ui/components/field"
-import { Input } from "@workspace/ui/components/input"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText,
-} from "@workspace/ui/components/input-group"
 import {
   Item,
   ItemActions,
@@ -41,13 +34,27 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@workspace/ui/components/item"
-import { Switch } from "@workspace/ui/components/switch"
-import { toast } from "@workspace/ui/components/toast"
 
+import {
+  AddressDialog,
+  type Subject,
+} from "@/components/apps/public-address-dialog"
 import type { Publishing } from "@/components/settings/cloudflare-settings"
-import { addressSuffix } from "@/lib/publish-address"
 
-/** The apps on the internet, and what decides which ones are and who may open them. */
+type Row = {
+  key: string
+  title: string
+  /** "" for none yet. */
+  hostname: string
+  /** It exists in Cloudflare. */
+  live: boolean
+  protected: boolean
+  note?: string
+  subject?: Subject
+  remove?: () => Promise<{ data?: Publishing; error?: unknown }>
+}
+
+/** Every address on the domain: Athena's, the apps' and the ones added by hand. */
 export function CloudflareAddressesCard({
   quick,
   publishing,
@@ -60,75 +67,120 @@ export function CloudflareAddressesCard({
   onReload: () => Promise<void>
 }) {
   const { t } = useTranslation("settings")
-  const [emails, setEmails] = React.useState(publishing.emails.join(", "))
-  const [publishAll, setPublishAll] = React.useState(publishing.publish_all)
-  const [protectAll, setProtectAll] = React.useState(publishing.protect_all)
-  const [excluded, setExcluded] = React.useState(publishing.excluded)
+  const [subject, setSubject] = React.useState<Subject | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
+  const ready = publishing.missing.length === 0
+  // What Cloudflare has, asked again whenever the addresses change.
+  const [checks, setChecks] = React.useState<Schemas["AddressCheckOut"][]>([])
+  const [checkError, setCheckError] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    void api.GET("/api/publish/check").then(({ data, error: err }) => {
+      setChecks(data ?? [])
+      setCheckError(data ? null : errorMessage(err))
+    })
+  }, [publishing])
+  const missing = checks.filter((c) => !c.dns || !c.route)
 
-  const dirty =
-    emails !== publishing.emails.join(", ") ||
-    publishAll !== publishing.publish_all ||
-    protectAll !== publishing.protect_all ||
-    excluded.join() !== publishing.excluded.join()
+  function status(hostname: string) {
+    const check = checks.find((c) => c.hostname === hostname)
+    if (!check) return null
+    const ok = check.dns && check.route
+    const key = ok
+      ? "publish.inCloudflare"
+      : check.dns
+        ? "publish.noRoute"
+        : check.route
+          ? "publish.noRecord"
+          : "publish.nothing"
+    return (
+      <span className={ok ? "block" : "block text-destructive"}>{t(key)}</span>
+    )
+  }
 
-  async function run(
-    call: Promise<{ data?: Publishing; error?: unknown }>
-  ): Promise<Publishing | null> {
+  async function run(call: Promise<{ data?: Publishing; error?: unknown }>) {
     setBusy(true)
     const { data, error: err } = await call
     setBusy(false)
-    if (!data) {
+    if (data) {
+      setError(null)
+      onSaved(data)
+    } else {
       setError(errorMessage(err))
-      // Part of it may have been saved or done all the same.
+      // Part of it may have been done all the same.
       await onReload()
-      return null
     }
-    setError(null)
-    onSaved(data)
-    return data
   }
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    const data = await run(
-      api.PUT("/api/publish", {
-        body: {
-          emails: emails.split(",").filter((email) => email.trim()),
-          publish_all: publishAll,
-          protect_all: protectAll,
-          excluded,
-        },
-      })
-    )
-    if (!data) return
-    setEmails(data.emails.join(", "))
-    setExcluded(data.excluded)
-    toast.add({ type: "success", title: t("publish.saved") })
-  }
+  const removeAthena = (hostname: string) => () =>
+    api.DELETE("/api/publish/athena/{hostname}", {
+      params: { path: { hostname } },
+    })
 
-  // Athena's address first, then the ones it had before, which can be removed.
-  const athena = [
-    ...(publishing.athena_url
-      ? [{ url: publishing.athena_url, old: false }]
-      : []),
-    ...publishing.old_athena_urls.map((url) => ({ url, old: true })),
-  ].map((a) => ({ ...a, hostname: new URL(a.url).hostname }))
+  const published = publishing.apps.filter((a) => !a.target)
+  const apps = [
+    ...new Set([...publishing.app_names, ...published.map((a) => a.app)]),
+  ].sort()
 
-  async function remove({ app, hostname, target }: Publishing["apps"][number]) {
-    const data = await run(
-      target
-        ? api.DELETE("/api/publish/mappings/{hostname}", {
-            params: { path: { hostname } },
-          })
-        : api.DELETE("/api/publish/apps/{name}", {
-            params: { path: { name: app } },
-          })
-    )
-    // Removing one leaves it out of "every app": not an unsaved change.
-    if (data) setExcluded(data.excluded)
-  }
+  const rows: Row[] = [
+    {
+      key: "athena",
+      title: "Athena",
+      hostname: publishing.athena_host,
+      live: publishing.athena_url !== null,
+      protected: publishing.athena_protected,
+      note:
+        publishing.athena_host && !publishing.athena_url
+          ? t("publish.notCreated")
+          : undefined,
+      subject: { kind: "athena" },
+      remove: publishing.athena_url
+        ? removeAthena(publishing.athena_host)
+        : undefined,
+    },
+    ...publishing.old_athena_urls.map((url): Row => {
+      const hostname = new URL(url).hostname
+      return {
+        key: hostname,
+        title: t("publish.oldAthena"),
+        hostname,
+        live: true,
+        protected: false,
+        remove: removeAthena(hostname),
+      }
+    }),
+    ...apps.map((name): Row => {
+      const entry = published.find((a) => a.app === name)
+      return {
+        key: `app:${name}`,
+        title: name,
+        hostname: entry?.hostname ?? "",
+        live: !!entry,
+        protected: entry?.protected ?? false,
+        subject: { kind: "app", name },
+        remove: entry
+          ? () =>
+              api.DELETE("/api/publish/apps/{name}", {
+                params: { path: { name } },
+              })
+          : undefined,
+      }
+    }),
+    ...publishing.apps
+      .filter((a) => a.target)
+      .map((a): Row => ({
+        key: a.hostname,
+        title: a.target ?? "",
+        hostname: a.hostname,
+        live: true,
+        protected: a.protected,
+        subject: { kind: "mapping", hostname: a.hostname },
+        remove: () =>
+          api.DELETE("/api/publish/mappings/{hostname}", {
+            params: { path: { hostname: a.hostname } },
+          }),
+      })),
+  ]
 
   return (
     <Card>
@@ -138,109 +190,104 @@ export function CloudflareAddressesCard({
       </CardHeader>
       <CardContent>
         <FieldGroup>
-          {publishing.missing.length > 0 ? (
+          {ready ? null : (
             <Alert>
               <AlertDescription>
                 {quick ? t("publish.quickMode") : t("publish.needDomain")}
               </AlertDescription>
             </Alert>
-          ) : null}
-          {athena.length + publishing.apps.length > 0 ? (
-            <ItemGroup>
-              {athena.map(({ hostname, url, old }) => (
-                <Item key={hostname} variant="outline" size="sm">
-                  <ItemContent className="min-w-0">
-                    <ItemTitle>Athena</ItemTitle>
-                    <ItemDescription className="font-mono break-all">
-                      {hostname}
-                    </ItemDescription>
-                  </ItemContent>
-                  <ItemActions>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("publish.visit", { name: hostname })}
-                      render={
-                        <a href={url} target="_blank" rel="noreferrer" />
-                      }
-                      nativeButton={false}
-                    >
-                      <ExternalLinkIcon />
-                    </Button>
-                    {old ? (
+          )}
+          <ItemGroup className="gap-2">
+            {rows.map((row) => (
+              <Item key={row.key} variant="outline" size="sm">
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="break-all">
+                    {row.title}
+                    {row.live && row.protected ? (
+                      <LockIcon
+                        className="size-3.5 text-muted-foreground"
+                        aria-label={t("publish.protected")}
+                      />
+                    ) : null}
+                  </ItemTitle>
+                  <ItemDescription className="break-all">
+                    {row.hostname ? (
+                      <span className="font-mono">{row.hostname}</span>
+                    ) : (
+                      t("publish.notPublished")
+                    )}
+                    {row.live ? status(row.hostname) : null}
+                    {row.note ? (
+                      <span className="block text-destructive">{row.note}</span>
+                    ) : null}
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  {row.live ? (
+                    <>
                       <Button
-                        type="button"
                         variant="ghost"
                         size="icon-sm"
-                        aria-label={t("publish.removeApp", { name: hostname })}
-                        disabled={busy}
-                        onClick={() =>
-                          void run(
-                            api.DELETE("/api/publish/athena/{hostname}", {
-                              params: { path: { hostname } },
-                            })
-                          )
+                        aria-label={t("publish.visit", { name: row.hostname })}
+                        render={
+                          <a
+                            href={`https://${row.hostname}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          />
                         }
+                        nativeButton={false}
                       >
-                        <Trash2Icon />
+                        <ExternalLinkIcon />
                       </Button>
-                    ) : null}
-                  </ItemActions>
-                </Item>
-              ))}
-              {publishing.apps.map((app) => (
-                <Item key={app.hostname} variant="outline" size="sm">
-                  <ItemContent className="min-w-0">
-                    <ItemTitle>
-                      {app.target ?? app.app}
-                      {app.protected ? (
-                        <LockIcon
-                          className="size-3.5 text-muted-foreground"
-                          aria-label={t("publish.protected")}
-                        />
+                      {row.subject ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("publish.edit", { name: row.title })}
+                          disabled={!ready}
+                          onClick={() => setSubject(row.subject!)}
+                        >
+                          <PencilIcon />
+                        </Button>
                       ) : null}
-                    </ItemTitle>
-                    <ItemDescription className="font-mono break-all">
-                      {app.hostname}
-                    </ItemDescription>
-                  </ItemContent>
-                  <ItemActions>
+                    </>
+                  ) : row.subject ? (
                     <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("publish.visit", { name: app.hostname })}
-                      render={
-                        <a href={app.url} target="_blank" rel="noreferrer" />
-                      }
-                      nativeButton={false}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!ready}
+                      onClick={() => setSubject(row.subject!)}
                     >
-                      <ExternalLinkIcon />
+                      {t("publish.publish")}
                     </Button>
+                  ) : null}
+                  {row.remove ? (
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
                       aria-label={t("publish.removeApp", {
-                        name: app.hostname,
+                        name: row.hostname,
                       })}
                       disabled={busy}
-                      onClick={() => void remove(app)}
+                      onClick={() => void run(row.remove!())}
                     >
                       <Trash2Icon />
                     </Button>
-                  </ItemActions>
-                </Item>
-              ))}
-            </ItemGroup>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {t("publish.noApps")}
-            </p>
-          )}
-          {publishing.error ? (
+                  ) : null}
+                </ItemActions>
+              </Item>
+            ))}
+          </ItemGroup>
+          {publishing.error || checkError || missing.length > 0 ? (
             <Field orientation="horizontal">
               <FieldContent>
-                <FieldError>{publishing.error}</FieldError>
+                <FieldError>
+                  {publishing.error ?? checkError ?? t("publish.repairHelp")}
+                </FieldError>
               </FieldContent>
               <Button
                 type="button"
@@ -249,199 +296,30 @@ export function CloudflareAddressesCard({
                 disabled={busy}
                 onClick={() => void run(api.POST("/api/publish/sync"))}
               >
-                {t("publish.retry")}
+                {missing.length > 0 ? t("publish.repair") : t("publish.retry")}
               </Button>
             </Field>
           ) : null}
-
-          {publishing.missing.length === 0 ? (
-            <>
-              <FieldSeparator />
-              <AddMapping publishing={publishing} onSaved={onSaved} />
-            </>
-          ) : null}
-          <FieldSeparator />
-        </FieldGroup>
-        <form onSubmit={save} className="pt-6">
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="publish-emails">
-                {t("publish.emails")}
-              </FieldLabel>
-              <Input
-                id="publish-emails"
-                value={emails}
-                placeholder="you@example.com"
-                autoComplete="off"
-                onChange={(e) => setEmails(e.target.value)}
-              />
-              <FieldDescription>{t("publish.emailsHelp")}</FieldDescription>
-            </Field>
-            <Field orientation="horizontal">
-              <FieldContent>
-                <FieldLabel htmlFor="publish-all">
-                  {t("publish.all")}
-                </FieldLabel>
-                <FieldDescription>{t("publish.allHelp")}</FieldDescription>
-              </FieldContent>
-              <Switch
-                id="publish-all"
-                checked={publishAll}
-                onCheckedChange={setPublishAll}
-              />
-            </Field>
-            {publishAll ? (
-              <Field orientation="horizontal">
-                <FieldContent>
-                  <FieldLabel htmlFor="publish-all-protect">
-                    {t("publish.protect")}
-                  </FieldLabel>
-                  <FieldDescription>
-                    {t("publish.protectHelp")}
-                  </FieldDescription>
-                </FieldContent>
-                <Switch
-                  id="publish-all-protect"
-                  checked={protectAll}
-                  onCheckedChange={setProtectAll}
-                />
-              </Field>
-            ) : null}
-            {publishAll && publishing.app_names.length > 0 ? (
-              <FieldSet>
-                <FieldLegend variant="label">{t("publish.apps")}</FieldLegend>
-                <FieldGroup className="gap-3">
-                  {publishing.app_names.map((app) => (
-                    <Field key={app} orientation="horizontal">
-                      <Checkbox
-                        id={`publish-app-${app}`}
-                        checked={!excluded.includes(app)}
-                        onCheckedChange={(checked) =>
-                          setExcluded(
-                            checked
-                              ? excluded.filter((name) => name !== app)
-                              : [...excluded, app].sort()
-                          )
-                        }
-                      />
-                      <FieldLabel htmlFor={`publish-app-${app}`}>
-                        {app}
-                      </FieldLabel>
-                    </Field>
-                  ))}
-                </FieldGroup>
-              </FieldSet>
-            ) : null}
-            {error ? <FieldError>{error}</FieldError> : null}
-            <Button
-              type="submit"
-              disabled={busy || !dirty}
-              className="self-start"
-            >
-              {t("publish.save")}
-            </Button>
-          </FieldGroup>
-        </form>
-      </CardContent>
-    </Card>
-  )
-}
-
-/** A subdomain for any local address, such as a service Athena doesn't run. */
-function AddMapping({
-  publishing,
-  onSaved,
-}: {
-  publishing: Publishing
-  onSaved: (next: Publishing) => void
-}) {
-  const { t } = useTranslation("settings")
-  const [subdomain, setSubdomain] = React.useState("")
-  const [target, setTarget] = React.useState("")
-  const [protect, setProtect] = React.useState(true)
-  const [error, setError] = React.useState<string | null>(null)
-  const [busy, setBusy] = React.useState(false)
-
-  async function add(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    const { data, error: err } = await api.POST("/api/publish/mappings", {
-      body: { subdomain, target, protect },
-    })
-    setBusy(false)
-    if (!data) {
-      setError(errorMessage(err))
-      return
-    }
-    setError(null)
-    setSubdomain("")
-    setTarget("")
-    onSaved(data)
-  }
-
-  return (
-    <form onSubmit={add}>
-      <FieldSet>
-        <FieldLegend variant="label">{t("publish.mapping")}</FieldLegend>
-        <FieldDescription>{t("publish.mappingHelp")}</FieldDescription>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="mapping-name">
-              {t("publish.subdomain")}
-            </FieldLabel>
-            <InputGroup>
-              <InputGroupInput
-                id="mapping-name"
-                value={subdomain}
-                placeholder="hermes"
-                autoComplete="off"
-                required
-                onChange={(e) => setSubdomain(e.target.value)}
-              />
-              <InputGroupAddon align="inline-end">
-                <InputGroupText>
-                  {addressSuffix(publishing.domain, publishing.base)}
-                </InputGroupText>
-              </InputGroupAddon>
-            </InputGroup>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="mapping-target">
-              {t("publish.target")}
-            </FieldLabel>
-            <Input
-              id="mapping-target"
-              value={target}
-              placeholder="http://localhost:9119"
-              autoComplete="off"
-              required
-              onChange={(e) => setTarget(e.target.value)}
-            />
-          </Field>
-          <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="mapping-protect">
-                {t("publish.protect")}
-              </FieldLabel>
-              <FieldDescription>{t("publish.protectHelp")}</FieldDescription>
-            </FieldContent>
-            <Switch
-              id="mapping-protect"
-              checked={protect}
-              onCheckedChange={setProtect}
-            />
-          </Field>
           {error ? <FieldError>{error}</FieldError> : null}
           <Button
-            type="submit"
+            type="button"
             variant="outline"
-            disabled={busy}
             className="self-start"
+            disabled={!ready}
+            onClick={() => setSubject({ kind: "mapping", hostname: null })}
           >
-            {t("publish.addMapping")}
+            <PlusIcon data-icon="inline-start" />
+            {t("publish.addAddress")}
           </Button>
         </FieldGroup>
-      </FieldSet>
-    </form>
+      </CardContent>
+      <AddressDialog
+        subject={subject}
+        onClose={() => {
+          setSubject(null)
+          void onReload()
+        }}
+      />
+    </Card>
   )
 }

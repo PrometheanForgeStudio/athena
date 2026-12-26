@@ -55,8 +55,9 @@ class FakeCloudflare:
             if method == "POST":
                 self.tunnels[body["name"]] = f"t{len(self.tunnels)}"
                 return {"id": self.tunnels[body["name"]]}
-            found = self.tunnels.get(query["name"])
-            return [{"id": found}] if found else []
+            return [
+                {"id": i, "name": n} for n, i in self.tunnels.items() if query.get("name", n) == n
+            ]
         if kind == "configurations":
             if method == "PUT":
                 self.config = body["config"]
@@ -199,15 +200,19 @@ def set_up_from_athena(client: TestClient, **body) -> None:
     assert res.status_code == 200, res.text
 
 
-def create_tunnel(client: TestClient, name: str = "athena-mac") -> dict:
-    res = client.post("/api/publish/tunnel", json={"name": name})
-    assert res.status_code == 202, res.text
+def wait_for(client: TestClient, job_id: str) -> dict:
     for _ in range(100):
-        job = client.get(f"/api/jobs/{res.json()['id']}").json()
+        job = client.get(f"/api/jobs/{job_id}").json()
         if job["status"] != "running":
             return job
         time.sleep(0.05)
     raise AssertionError("job didn't finish")
+
+
+def create_tunnel(client: TestClient, name: str = "athena-mac") -> dict:
+    res = client.post("/api/publish/tunnel", json={"name": name})
+    assert res.status_code == 202, res.text
+    return wait_for(client, res.json()["id"])
 
 
 @pytest.fixture
@@ -254,7 +259,10 @@ def test_changing_the_domain_moves_athena(
     out = client.get("/api/publish").json()
     assert out["athena_url"] == "https://athena.other.org"
     assert out["old_athena_urls"] == ["https://athena.example.com"]
-    assert client.delete("/api/publish/athena/athena.other.org").status_code == 409, "in use"
+    here = client.delete(
+        "/api/publish/athena/athena.other.org", headers={"host": "athena.other.org"}
+    )
+    assert here.status_code in (401, 403, 409), "not while signed in through it"
     assert client.delete("/api/publish/athena/mine.example.com").status_code == 404
     assert client.delete("/api/publish/athena/athena.example.com").status_code == 200
     names = sorted(r["name"] for r in cf.records.values())
@@ -687,3 +695,132 @@ def test_an_address_in_the_retired_format_is_replaced(
     assert res.status_code == 200, res.text
     hosts = [a["hostname"] for a in res.json()["apps"] if a["app"] == "hermes"]
     assert hosts == ["hermes-mac.example.com"]
+
+
+def athena(client: TestClient, subdomain: str = "athena", **extra):
+    return client.put("/api/publish/athena", json={"subdomain": subdomain, **extra})
+
+
+def by_hand(client: TestClient, host: str) -> None:
+    """A tunnel made in Cloudflare's dashboard, with Athena's address only typed in."""
+    set_up_from_athena(client, base="mac", emails=["me@x.io"])
+    config = {"quick_tunnel": False, "tunnel_name": "home", "api_token": "run", "domain": host}
+    system = client.get("/api/settings/system").json()
+    system["tunnel_enabled"] = True
+    assert client.put("/api/settings/system", json=system).status_code == 200
+    body = {"provider": "cloudflare", "config": config}
+    assert client.put("/api/tunnel/config", json=body).status_code == 200
+
+
+def test_athenas_typed_address_is_created(client: TestClient, cf: FakeCloudflare) -> None:
+    by_hand(client, "athena-mac.example.com")
+    assert client.get("/api/publish").json()["athena_url"] is None
+
+    res = athena(client)
+
+    assert res.status_code == 200, res.text
+    assert res.json()["athena_url"] == "https://athena-mac.example.com"
+    assert "athena-mac.example.com" in cf.hosts()
+    assert [r["name"] for r in cf.records.values()][1:] == ["athena-mac.example.com"]
+
+
+def test_athenas_record_made_by_hand_is_taken_over(client: TestClient, cf: FakeCloudflare) -> None:
+    by_hand(client, "athena-mac.example.com")
+    cf.records["own"] = {
+        "id": "own",
+        "name": "athena-mac.example.com",
+        "content": "t.cfargotunnel.com",
+    }
+
+    assert athena(client).status_code == 200
+    assert set(cf.records) == {"r0", "own"}
+
+
+def test_athena_is_renamed_protected_and_removed(client: TestClient, cf: FakeCloudflare) -> None:
+    by_hand(client, "athena-mac.example.com")
+    assert athena(client).status_code == 200
+
+    res = athena(client, "home", protect=True)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["athena_url"] == "https://home-mac.example.com"
+    assert body["athena_protected"] is True
+    assert body["old_athena_urls"] == ["https://athena-mac.example.com"]
+
+    for host in ("athena-mac.example.com", "home-mac.example.com"):
+        assert client.delete(f"/api/publish/athena/{host}").status_code == 200
+    assert client.get("/api/publish").json()["athena_host"] == ""
+    assert not cf.access and set(cf.records) == {"r0"}
+
+
+def edit(client: TestClient, host: str, subdomain: str, protect: bool, **extra):
+    body = {"subdomain": subdomain, "protect": protect, **extra}
+    return client.put(f"/api/publish/addresses/{host}", json=body)
+
+
+def test_an_apps_address_is_edited(client: TestClient, cf: FakeCloudflare) -> None:
+    by_hand(client, "athena-mac.example.com")
+    assert publish(client, protect=False).status_code == 200
+
+    res = edit(client, "hermes-mac.example.com", "chat", True)
+
+    assert res.status_code == 200, res.text
+    assert [a["hostname"] for a in res.json()["apps"]] == ["chat-mac.example.com"]
+    assert "hermes-mac.example.com" not in cf.hosts()
+    assert len(cf.access) == 1
+
+    res = edit(client, "chat-mac.example.com", "chat", False)
+    assert res.json()["apps"][0]["protected"] is False
+    assert not cf.access
+
+
+def test_a_mappings_target_is_edited(client: TestClient, cf: FakeCloudflare) -> None:
+    by_hand(client, "athena-mac.example.com")
+    body = {"subdomain": "nas", "target": "http://localhost:5000", "protect": False}
+    assert client.post("/api/publish/mappings", json=body).status_code == 200
+
+    res = edit(client, "nas-mac.example.com", "nas", False, target="http://localhost:6000")
+
+    assert res.status_code == 200, res.text
+    assert res.json()["apps"][0]["target"] == "http://localhost:6000"
+    assert cf.config["ingress"][-2]["service"] == "http://localhost:6000"
+
+
+def test_a_rename_that_fails_keeps_the_old_address(client: TestClient, cf: FakeCloudflare) -> None:
+    by_hand(client, "athena-mac.example.com")
+    assert publish(client, protect=False).status_code == 200
+    cf.fail = "dns_records"
+
+    assert edit(client, "hermes-mac.example.com", "chat", False).status_code == 502
+    assert [a["hostname"] for a in client.get("/api/publish").json()["apps"]] == [
+        "hermes-mac.example.com"
+    ]
+
+
+def test_an_existing_tunnel_is_used_when_asked(
+    client: TestClient, cf: FakeCloudflare, cloudflared: list[dict]
+) -> None:
+    set_up_from_athena(client)
+    assert client.get("/api/publish/tunnels").json() == ["home"]
+
+    res = client.post("/api/publish/tunnel", json={"name": "home", "existing": True})
+    assert res.status_code == 202, res.text
+    assert wait_for(client, res.json()["id"])["status"] == "succeeded"
+
+    assert client.get("/api/publish").json()["athena_url"] == "https://athena.example.com"
+    assert "mine.example.com" in cf.hosts(), "its other routes are kept"
+
+
+def test_a_record_deleted_in_cloudflare_is_reported_and_repaired(
+    client: TestClient, cf: FakeCloudflare
+) -> None:
+    by_hand(client, "athena-mac.example.com")
+    assert publish(client, protect=False).status_code == 200
+    ok = {"hostname": "hermes-mac.example.com", "dns": True, "route": True}
+    assert client.get("/api/publish/check").json() == [ok]
+    cf.records = {"r0": cf.records["r0"]}
+    assert client.get("/api/publish/check").json() == [{**ok, "dns": False}]
+
+    assert client.post("/api/publish/sync").status_code == 200
+
+    assert client.get("/api/publish/check").json() == [ok]

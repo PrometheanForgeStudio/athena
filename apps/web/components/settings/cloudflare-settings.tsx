@@ -6,6 +6,7 @@ import { api, errorMessage, type Schemas } from "@workspace/api-client"
 import { FieldError } from "@workspace/ui/components/field"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
+import { CloudflareAccessCard } from "@/components/settings/cloudflare-access-card"
 import { CloudflareAddressesCard } from "@/components/settings/cloudflare-addresses-card"
 import {
   CloudflareDomainCard,
@@ -45,19 +46,22 @@ export function CloudflareSettings({
     if (error) return <FieldError>{error}</FieldError>
     return quick ? null : <Skeleton className="h-40 w-full" />
   }
+  const domain = quick ? null : (
+    <CloudflareDomainCard
+      publishing={publishing}
+      byHand={byHand}
+      onSaved={setPublishing}
+      onSetUp={() => {
+        void load()
+        onTunnelChanged()
+      }}
+    />
+  )
+  // What still has to be set up comes first.
+  const ready = publishing.missing.length === 0
   return (
     <>
-      {quick ? null : (
-        <CloudflareDomainCard
-          publishing={publishing}
-          byHand={byHand}
-          onSaved={setPublishing}
-          onSetUp={() => {
-            void load()
-            onTunnelChanged()
-          }}
-        />
-      )}
+      {ready ? null : domain}
       {/* Addresses made earlier stay manageable in quick mode. */}
       {!quick ||
       publishing.apps.length > 0 ||
@@ -70,6 +74,14 @@ export function CloudflareSettings({
           onReload={load}
         />
       ) : null}
+      {quick ? null : (
+        <CloudflareAccessCard
+          publishing={publishing}
+          onSaved={setPublishing}
+          onReload={load}
+        />
+      )}
+      {ready ? domain : null}
     </>
   )
 }

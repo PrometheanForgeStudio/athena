@@ -347,3 +347,4 @@ When you finish something, add one short bullet to the end of this file (what, t
 - "Publish every app": each app gets its Cloudflare address by itself (`docs/specs/cloudflare-subdomains.md` part 4).
 - Cloudflare audit: turning remote access off stops the tunnel, removed emails lose access, auto-start reports failures and leaves a user's cloudflared service alone, Settings → Remote access regrouped (connection, domain, app addresses), and custom mappings (a subdomain for any local address).
 - Cloudflare settings in one place: by-hand tunnel fields moved to the domain card, Athena's address listed with apps and custom mappings, only the `app-base.domain` format (dot format removed). Branch `feat/cloudflare-one-place`.
+- Cloudflare addresses: Athena's works like an app's, every address can be edited, live Cloudflare check with repair, existing tunnels usable, one list in Settings. Branch `fix/public-addresses`.
