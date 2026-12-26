@@ -53,6 +53,27 @@
       "problemMatcher": ["$tsc"]
     },
     {
+      // Keeps the venv's installed version and dependencies in step with the checkout.
+      "label": "server: sync",
+      "detail": "uv sync (before each server debug profile)",
+      "type": "shell",
+      "command": "uv sync --frozen --inexact",
+      "options": { "cwd": "${workspaceFolder}/apps/server" },
+      "problemMatcher": []
+    },
+    {
+      "label": "server: sync and build",
+      "dependsOn": ["server: sync", "build: all"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "installed: sync and stop",
+      "dependsOn": ["server: sync", "installed: stop"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
       // Waits until launchd has let go, or the port is still taken.
       "label": "installed: stop",
       "detail": "Unload the installed Athena service (macOS)",
@@ -70,7 +91,7 @@
     {
       // Built first, so the installed one is down for as short as possible.
       "label": "installed: build and stop",
-      "dependsOn": ["build: all", "installed: stop"],
+      "dependsOn": ["server: sync", "build: all", "installed: stop"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },

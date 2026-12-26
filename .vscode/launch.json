@@ -14,6 +14,7 @@
       "cwd": "${workspaceFolder}/apps/server",
       "python": "${workspaceFolder}/apps/server/.venv/bin/python",
       "windows": { "python": "${workspaceFolder}/apps/server/.venv/Scripts/python.exe" },
+      "preLaunchTask": "server: sync",
       "justMyCode": false,
       "console": "integratedTerminal"
     },
@@ -27,7 +28,7 @@
       "env": { "ATHENA_WEB_DIR": "${workspaceFolder}/apps/web/out" },
       "python": "${workspaceFolder}/apps/server/.venv/bin/python",
       "windows": { "python": "${workspaceFolder}/apps/server/.venv/Scripts/python.exe" },
-      "preLaunchTask": "build: all",
+      "preLaunchTask": "server: sync and build",
       "justMyCode": false,
       "console": "integratedTerminal"
     },
@@ -66,7 +67,7 @@
         "PATH": "/opt/homebrew/bin:/usr/local/bin:${env:HOME}/.local/bin:${env:PATH}"
       },
       "python": "${workspaceFolder}/apps/server/.venv/bin/python",
-      "preLaunchTask": "installed: stop",
+      "preLaunchTask": "installed: sync and stop",
       "postDebugTask": "installed: start",
       "justMyCode": false,
       "console": "integratedTerminal",
@@ -96,6 +97,7 @@
       "cwd": "${workspaceFolder}/apps/server",
       "python": "${workspaceFolder}/apps/server/.venv/bin/python",
       "windows": { "python": "${workspaceFolder}/apps/server/.venv/Scripts/python.exe" },
+      "preLaunchTask": "server: sync",
       "justMyCode": false,
       "console": "integratedTerminal"
     },
@@ -108,6 +110,7 @@
       "cwd": "${workspaceFolder}/apps/server",
       "python": "${workspaceFolder}/apps/server/.venv/bin/python",
       "windows": { "python": "${workspaceFolder}/apps/server/.venv/Scripts/python.exe" },
+      "preLaunchTask": "server: sync",
       "justMyCode": false,
       "console": "integratedTerminal"
     },
