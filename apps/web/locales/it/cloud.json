@@ -5,7 +5,6 @@
     "title": "Lo storage cloud richiede rclone",
     "missing": "rclone non è installato su questo host",
     "description": "{{detail}} Athena usa rclone per collegarsi a Google Drive, OneDrive, Dropbox, S3 e molti altri.",
-    "install": "Installa rclone sul server",
     "redetect": "Rileva di nuovo"
   },
   "view": {

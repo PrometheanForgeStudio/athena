@@ -5,7 +5,6 @@
     "title": "क्लाउड स्टोरेज के लिए rclone चाहिए",
     "missing": "इस होस्ट पर rclone इंस्टॉल नहीं है",
     "description": "{{detail}} Athena, Google Drive, OneDrive, Dropbox, S3 और कई अन्य से जुड़ने के लिए rclone का उपयोग करता है।",
-    "install": "सर्वर पर rclone इंस्टॉल करें",
     "redetect": "दोबारा खोजें"
   },
   "view": {

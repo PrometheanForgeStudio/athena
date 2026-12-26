@@ -5,7 +5,6 @@
     "title": "Cloudové úložiště vyžaduje rclone",
     "missing": "rclone není na tomto hostiteli nainstalován",
     "description": "{{detail}} Athena používá rclone k připojení ke Google Drive, OneDrive, Dropboxu, S3 a mnoha dalším.",
-    "install": "Nainstalovat rclone na server",
     "redetect": "Zjistit znovu"
   },
   "view": {

@@ -5,7 +5,6 @@
     "title": "Molnlagring kräver rclone",
     "missing": "rclone är inte installerat på den här värden",
     "description": "{{detail}} Athena använder rclone för att ansluta till Google Drive, OneDrive, Dropbox, S3 och många fler.",
-    "install": "Installera rclone på servern",
     "redetect": "Sök igen"
   },
   "view": {

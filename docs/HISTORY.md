@@ -349,3 +349,4 @@ When you finish something, add one short bullet to the end of this file (what, t
 - Cloudflare settings in one place: by-hand tunnel fields moved to the domain card, Athena's address listed with apps and custom mappings, only the `app-base.domain` format (dot format removed). Branch `feat/cloudflare-one-place`.
 - Cloudflare addresses: Athena's works like an app's, every address can be edited, live Cloudflare check with repair, existing tunnels usable, one list in Settings. Branch `fix/public-addresses`.
 - Release candidates find updates: an rc Athena reads the release list (the notice, Update Athena and `athena update`), and the shown install command pins the version. Branch `fix/rc-update-notice`.
+- Cloud storage: admins install rclone from the page (pinned, checksum-verified, kept in Athena's data folder).

@@ -5,7 +5,6 @@
     "title": "Bulut depolama için rclone gerekir",
     "missing": "rclone bu ana makinede kurulu değil",
     "description": "{{detail}} Athena; Google Drive, OneDrive, Dropbox, S3 ve daha birçok hizmete bağlanmak için rclone kullanır.",
-    "install": "rclone'u sunucuya kur",
     "redetect": "Yeniden algıla"
   },
   "view": {

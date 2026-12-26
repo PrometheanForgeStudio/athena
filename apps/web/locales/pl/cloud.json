@@ -5,7 +5,6 @@
     "title": "Pamięć w chmurze wymaga rclone",
     "missing": "rclone nie jest zainstalowany na tym hoście",
     "description": "{{detail}} Athena używa rclone do łączenia się z Google Drive, OneDrive, Dropbox, S3 i wieloma innymi.",
-    "install": "Zainstaluj rclone na serwerze",
     "redetect": "Wykryj ponownie"
   },
   "view": {

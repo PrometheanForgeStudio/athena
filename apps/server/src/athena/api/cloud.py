@@ -33,7 +33,7 @@ from athena.api.files import (
     receive_chunk,
 )
 from athena.auth.deps import Authed, DbSession
-from athena.cloud import remotes, transfers
+from athena.cloud import install, remotes, transfers
 from athena.cloud.rclone import Download, Rclone, RcloneError
 from athena.cloud.remotes import (
     ConfigStep,
@@ -47,7 +47,7 @@ from athena.cloud.remotes import (
 from athena.cloud.transfers import Step, SyncPreview
 from athena.files.ops import FileEntry, Listing
 from athena.files.paths import BadPath, Conflict, FileError, check_new_name, existing_entry, resolve
-from athena.jobs import JobManager, JobOut
+from athena.jobs import Job, JobManager, JobOut
 from athena.platform.store import CapabilityStore
 
 CAPABILITY = "cloud.rclone"
@@ -63,6 +63,24 @@ async def require_rclone(request: Request) -> None:
 
 
 router = APIRouter(prefix="/cloud", tags=["cloud"], dependencies=[Depends(require_rclone)])
+
+setup_router = APIRouter(prefix="/cloud", tags=["cloud"])
+"""Not behind `require_rclone`: it's how rclone gets there."""
+
+
+@setup_router.post("/install", operation_id="installRclone", status_code=202)
+async def install_rclone(request: Request, user: Authed, db: DbSession) -> JobOut:
+    """Download rclone into Athena's data folder, as a job."""
+    app = request.app
+
+    async def run(job: Job) -> None:
+        await install.install_rclone(app.state.settings.data_dir, job.log)
+        await app.state.capabilities.refresh()
+
+    jobs: JobManager = app.state.jobs
+    audit.record(db, user.user.username, "cloud.install", "rclone")
+    return jobs.start("Install rclone", run).out()
+
 
 RemoteName = Annotated[str, Query(min_length=1, max_length=64)]
 RelPath = Annotated[str, Query(max_length=4096)]

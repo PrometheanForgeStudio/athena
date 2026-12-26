@@ -5,7 +5,6 @@
     "title": "Penyimpanan cloud memerlukan rclone",
     "missing": "rclone belum terpasang di host ini",
     "description": "{{detail}} Athena memakai rclone untuk terhubung ke Google Drive, OneDrive, Dropbox, S3, dan banyak lagi.",
-    "install": "Pasang rclone di server",
     "redetect": "Deteksi ulang"
   },
   "view": {

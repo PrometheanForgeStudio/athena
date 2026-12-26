@@ -5,7 +5,6 @@
     "title": "Для облачных хранилищ нужен rclone",
     "missing": "rclone не установлен на этом хосте",
     "description": "{{detail}} Athena использует rclone для подключения к Google Drive, OneDrive, Dropbox, S3 и многим другим.",
-    "install": "Установить rclone на сервер",
     "redetect": "Определить заново"
   },
   "view": {

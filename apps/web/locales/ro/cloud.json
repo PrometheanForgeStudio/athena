@@ -5,7 +5,6 @@
     "title": "Stocarea în cloud necesită rclone",
     "missing": "rclone nu este instalat pe această gazdă",
     "description": "{{detail}} Athena folosește rclone pentru a se conecta la Google Drive, OneDrive, Dropbox, S3 și multe altele.",
-    "install": "Instalează rclone pe server",
     "redetect": "Detectează din nou"
   },
   "view": {

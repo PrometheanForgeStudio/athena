@@ -5,7 +5,6 @@
     "title": "Cloudopslag vereist rclone",
     "missing": "rclone is niet geïnstalleerd op deze host",
     "description": "{{detail}} Athena gebruikt rclone om verbinding te maken met Google Drive, OneDrive, Dropbox, S3 en nog veel meer.",
-    "install": "rclone op de server installeren",
     "redetect": "Opnieuw detecteren"
   },
   "view": {

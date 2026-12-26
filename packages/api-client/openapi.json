@@ -6623,6 +6623,28 @@
         }
       }
     },
+    "/api/cloud/install": {
+      "post": {
+        "tags": [
+          "cloud"
+        ],
+        "summary": "Install Rclone",
+        "description": "Download rclone into Athena's data folder, as a job.",
+        "operationId": "installRclone",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cloud/providers": {
       "get": {
         "tags": [

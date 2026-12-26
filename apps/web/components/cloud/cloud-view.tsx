@@ -4,6 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import {
   CloudIcon,
+  DownloadIcon,
   EllipsisVerticalIcon,
   FolderOpenIcon,
   PencilIcon,
@@ -71,18 +72,6 @@ import { JobDialog } from "@/components/job-dialog"
 
 type Job = Schemas["JobOut"]
 
-/** How to install rclone on each OS. */
-const SETUP: Record<string, string[]> = {
-  darwin: ["brew install rclone"],
-  linux: [
-    "sudo apt install rclone      # Debian, Ubuntu",
-    "sudo dnf install rclone      # Fedora",
-    "sudo pacman -S rclone        # Arch",
-    "or the latest release: curl https://rclone.org/install.sh | sudo bash",
-  ],
-  windows: ["winget install Rclone.Rclone", "or: choco install rclone"],
-}
-
 /** End with a full stop: details come from the server without one. */
 function sentence(text: string): string {
   return /[.!?]$/.test(text) ? text : `${text}.`
@@ -90,8 +79,19 @@ function sentence(text: string): string {
 
 function NoRclone({ detail }: { detail?: string | null }) {
   const { t } = useTranslation("cloud")
-  const { manifest, refresh, refreshing } = useCapabilities()
-  const steps = SETUP[manifest?.os ?? "linux"] ?? SETUP.linux!
+  const { refresh, refreshing } = useCapabilities()
+  const [job, setJob] = React.useState<Schemas["JobOut"] | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const [starting, setStarting] = React.useState(false)
+
+  async function install() {
+    setStarting(true)
+    const { data, error: err } = await api.POST("/api/cloud/install")
+    setStarting(false)
+    setError(data ? null : errorMessage(err))
+    if (data) setJob(data)
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -105,13 +105,16 @@ function NoRclone({ detail }: { detail?: string | null }) {
           })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex w-full flex-col gap-2 text-left">
-        <p className="text-sm font-medium">{t("noRclone.install")}</p>
-        <pre className="rounded-lg border bg-muted/50 p-3 font-mono text-xs whitespace-pre-wrap">
-          {steps.join("\n")}
-        </pre>
-      </CardContent>
-      <CardFooter>
+      {error ? (
+        <CardContent>
+          <p className="text-sm text-destructive">{error}</p>
+        </CardContent>
+      ) : null}
+      <CardFooter className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => void install()} disabled={starting}>
+          <DownloadIcon data-icon="inline-start" />
+          {t("noRclone.installButton")}
+        </Button>
         <Button
           variant="outline"
           size="sm"
@@ -126,6 +129,11 @@ function NoRclone({ detail }: { detail?: string | null }) {
           {t("noRclone.redetect")}
         </Button>
       </CardFooter>
+      <JobDialog
+        job={job}
+        onClose={() => setJob(null)}
+        onFinished={() => void refresh()}
+      />
     </Card>
   )
 }
