@@ -174,11 +174,17 @@ async def pull_image(
 
 
 @router.post("/images/prune", operation_id="pruneContainerImages")
-async def prune_images(runtime: RuntimeDep, user: Authed, db: DbSession) -> cleanup.ImagePruneOut:
-    """Remove untagged images that no container uses."""
+async def prune_images(
+    runtime: RuntimeDep,
+    user: Authed,
+    db: DbSession,
+    tagged: Annotated[bool, Query(alias="all")] = False,
+) -> cleanup.ImagePruneOut:
+    """Remove images that no container uses: the untagged ones, or with `all` every one."""
     _require_admin(user)
-    result = await _call(cleanup.prune_images, Engine(runtime))
-    audit.record(db, user.user.username, "container.image.prune", str(result.removed))
+    result = await _call(cleanup.prune_images, Engine(runtime), tagged)
+    detail = f"{result.removed} ({'all unused' if tagged else 'untagged'})"
+    audit.record(db, user.user.username, "container.image.prune", detail)
     return result
 
 

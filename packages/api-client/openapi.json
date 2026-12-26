@@ -867,8 +867,20 @@
           "containers"
         ],
         "summary": "Prune Images",
-        "description": "Remove untagged images that no container uses.",
+        "description": "Remove images that no container uses: the untagged ones, or with `all` every one.",
         "operationId": "pruneContainerImages",
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "All"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -876,6 +888,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ImagePruneOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
