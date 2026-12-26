@@ -42,3 +42,4 @@
 - Recreate containers through the Engine API (`containers/recreate.py`), not CLI flags: flags silently drop settings, and anonymous volumes must be bound by name or the new container gets empty ones.
 - `athena serve` runs the server in a child process (`restart.CHILD_ENV`), so a launcher script that monkeypatches modules for a faked browser check must set `os.environ[restart.CHILD_ENV] = "1"` first, or the server calls the real thing.
 - Hiding a setting doesn't stop what it started: turning remote access off saved the flag, hid the Stop button and left `cloudflared` serving. A switch that turns a feature off must stop its processes and services.
+- Never edit a migration that has shipped (rc builds count): databases that already ran it don't run it again. #469 renamed 0026's column in place and every upgrade from rc.8–rc.16 then crashed in 0028. SQLite also keeps the DDL of a failed upgrade, so a repair has to check what exists.
