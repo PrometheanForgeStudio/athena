@@ -8,8 +8,8 @@ it off (Settings → System, `update_check` in athena.json), and an empty
 `ATHENA_UPDATE_CHECK_URL` disables it too (tests, air-gapped hosts).
 
 Offline hosts, rate limits and odd answers are not errors: the check is retried an hour
-later and the notice simply doesn't show. Prereleases and drafts never count, and
-`/releases/latest` doesn't return them anyway.
+later and the notice simply doesn't show. Drafts never count. Pre-releases count only for
+an Athena that is one itself: `/releases/latest` skips them, so it reads the release list.
 """
 
 import asyncio
@@ -76,7 +76,33 @@ def parse_version(text: str) -> tuple[int, ...] | None:
     return tuple(int(p) for p in match.group(1).split(".")) if match else None
 
 
+def _key(text: str) -> tuple[tuple[int, ...], int, str, int] | None:
+    wheel = wheel_version(text)
+    return version_key(wheel) if wheel else None
+
+
+def is_prerelease(version: str) -> bool:
+    key = _key(version)
+    return key is not None and key[1] == 0
+
+
+def newest_release(listing: list[Any]) -> dict[str, Any] | None:
+    """The highest version in a release list, pre-releases included."""
+    found = [
+        (key, r)
+        for r in listing
+        if isinstance(r, dict)
+        and not r.get("draft")
+        and isinstance(r.get("tag_name"), str)
+        and (key := _key(r["tag_name"])) is not None
+    ]
+    return max(found, key=lambda pair: pair[0])[1] if found else None
+
+
 def is_newer(latest: str, current: str) -> bool:
+    if is_prerelease(current):
+        newer, older = _key(latest), _key(current)
+        return newer is not None and older is not None and newer > older
     new, old = parse_version(latest), parse_version(current)
     if new is None or old is None or not any(old):  # 0.0.0 is a source checkout, not a release
         return False
@@ -85,12 +111,22 @@ def is_newer(latest: str, current: str) -> bool:
     return pad(new) > pad(old)
 
 
-def upgrade_command() -> str:
+def upgrade_command(candidate: str | None = None) -> str:
+    """`candidate`: the release to install, for an Athena that is a pre-release.
+    `releases/latest/download` has no installer until there's a stable release."""
     from athena import self_update  # it imports this module
 
     if self_update.needs_sudo():
-        return "sudo athena update"
-    return INSTALL_PS1 if current_os() == "windows" else INSTALL_SH
+        return "sudo athena update --pre" if candidate else "sudo athena update"
+    windows = current_os() == "windows"
+    command = INSTALL_PS1 if windows else INSTALL_SH
+    if candidate is None:
+        return command
+    command = command.replace("latest/download", f"download/v{candidate}")
+    if windows:
+        url = command.removeprefix("irm ").removesuffix(" | iex")
+        return f"& ([scriptblock]::Create((irm {url}))) -Version {candidate}"
+    return f"{command} -s -- --version {candidate}"
 
 
 def _get_json(url: str, limit: int = 1024 * 1024) -> Any:
@@ -118,8 +154,14 @@ def fetch_json_list(url: str) -> list[Any]:
 
 
 class UpdateChecker:
-    def __init__(self, fetch: Fetch = fetch_json, current: str = __version__) -> None:
+    def __init__(
+        self,
+        fetch: Fetch = fetch_json,
+        current: str = __version__,
+        fetch_list: FetchList = fetch_json_list,
+    ) -> None:
         self._fetch = fetch
+        self._fetch_list = fetch_list
         self.current = current
         self.latest: str | None = None
         self.release_url: str | None = None
@@ -127,15 +169,20 @@ class UpdateChecker:
 
     async def check(self, url: str) -> bool:
         """Ask for the latest release. False when it couldn't be read (offline, rate limit)."""
+        candidate = is_prerelease(self.current)
         try:
-            release = await asyncio.to_thread(self._fetch, url)
+            if candidate:
+                page = f"{_releases_root(url)}?per_page=10"
+                release = newest_release(await asyncio.to_thread(self._fetch_list, page)) or {}
+            else:
+                release = await asyncio.to_thread(self._fetch, url)
         except (OSError, ValueError) as exc:  # URLError and timeouts are OSErrors
             log.info("update check failed: %s", exc)
             return False
         tag = release.get("tag_name")
-        if release.get("draft") or release.get("prerelease") or not isinstance(tag, str):
+        if release.get("draft") or not isinstance(tag, str):
             return True  # an answer, but not a release to announce
-        if parse_version(tag) is None:
+        if not candidate and (release.get("prerelease") or parse_version(tag) is None):
             return True
         self.latest = tag.removeprefix("v")
         html_url = release.get("html_url")
@@ -155,7 +202,7 @@ class UpdateChecker:
             available=latest is not None and is_newer(latest, self.current),
             checked_at=self.checked_at if enabled else None,
             release_url=self.release_url if enabled else None,
-            command=upgrade_command(),
+            command=upgrade_command(latest if is_prerelease(self.current) else None),
         )
 
 
@@ -284,12 +331,14 @@ def resolve(
     """Find the wheel and checksum URLs of a release, when the admin starts an update.
 
     Uses the notice's source (`update_check_url`), so forks and tests redirect both. With no
-    `version` it asks for the latest stable release (or, with `pre`, the newest of any kind).
+    `version` it asks for the latest stable release (with `pre`, or when this Athena is a
+    pre-release itself, the newest of any kind).
     The version is validated before it becomes part of a URL. Raises `ReleaseError`.
     """
     if not check_url:
         raise ReleaseError("The update source is turned off (update_check_url is empty)")
     root = _releases_root(check_url)
+    pre = pre or is_prerelease(__version__)
     try:
         if version is not None:
             wanted = wheel_version(version)
@@ -301,10 +350,7 @@ def resolve(
             data = fetch(f"{root}/tags/{tag}")
         elif pre:
             listing = fetch_list(f"{root}?per_page=10")
-            found = next(
-                (r for r in listing if isinstance(r, dict) and not r.get("draft")),
-                None,
-            )
+            found = newest_release(listing)
             if found is None:
                 raise ReleaseError("No release found")
             data = found

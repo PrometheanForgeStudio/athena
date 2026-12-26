@@ -13,6 +13,12 @@ from athena.updates import UpdateChecker, is_newer, parse_version
 URL = "https://updates.invalid/latest"
 
 
+@pytest.fixture(autouse=True)
+def stable_athena(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The checkout's own version may be a pre-release, which reads the release list."""
+    monkeypatch.setattr(updates, "__version__", "0.1.0")
+
+
 def release(tag: str, **over: Any) -> dict[str, Any]:
     return {"tag_name": tag, "html_url": f"https://example.invalid/{tag}", **over}
 
@@ -425,3 +431,34 @@ def test_the_update_source_can_be_set_in_athena_json(
     assert Settings(data_dir=tmp_path).update_check_url == "http://127.0.0.1:9/releases/latest"
     monkeypatch.setenv("ATHENA_UPDATE_CHECK_URL", "")  # the environment still wins
     assert Settings(data_dir=tmp_path).update_check_url == ""
+
+
+def test_a_release_candidate_is_told_about_newer_releases() -> None:
+    listing = [release("v0.1.0-rc.2"), release("v0.1.0-rc.10"), release("v9.0.0", draft=True)]
+    seen: list[str] = []
+
+    def fetch_list(url: str) -> list[Any]:
+        seen.append(url)
+        return listing
+
+    checker = UpdateChecker(current="0.1.0rc9", fetch_list=fetch_list)
+    assert check(checker)
+    info = checker.info(True)
+    assert (info.latest, info.available) == ("0.1.0-rc.10", True)
+    assert seen == ["https://updates.invalid?per_page=10"]
+    assert "v0.1.0-rc.10" in info.command and "0.1.0-rc.10" in info.command.split()[-1]
+
+    listing.append(release("v0.1.0"))
+    assert check(checker)
+    assert checker.info(True).latest == "0.1.0"
+
+
+def test_a_release_candidate_updates_without_asking_for_pre(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(updates, "__version__", "0.3.0rc1")
+    listing = [
+        full_release("v0.3.0-rc.1", "0.3.0rc1", prerelease=True),
+        full_release("v0.3.0-rc.2", "0.3.0rc2", prerelease=True),
+    ]
+    assert updates.resolve(SOURCE, fetch_list=lambda url: listing).version == "0.3.0rc2"

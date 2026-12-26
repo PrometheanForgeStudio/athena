@@ -74,8 +74,8 @@ Concurrency: one update at a time (`updates/lock` with the helper's PID; a stale
 
 ### Pre-releases and versions
 
-- `athena update --version 0.2.0-rc.1` (and `--pre` for the newest pre-release) resolves `releases/tags/v0.2.0-rc.1` and maps the tag to the wheel's PEP 440 name (`0.2.0rc1`). The daily check and the UI button never offer pre-releases (the notice already ignores them).
-- No pre-release channel in the UI in the first version; the CLI flag is the escape hatch. A pre-release host still gets the stable notice when a newer stable exists.
+- `athena update --version 0.2.0-rc.1` (and `--pre` for the newest pre-release) resolves `releases/tags/v0.2.0-rc.1` and maps the tag to the wheel's PEP 440 name (`0.2.0rc1`). On a stable Athena the daily check and the UI button never offer pre-releases.
+- An Athena that is a pre-release reads the release list instead of `releases/latest` (which skips pre-releases, so it answered 404 before 0.1.0): the notice, the Update button and `athena update` offer the newest release of any kind (2026-12-26). A stable Athena is only offered stable releases.
 - The version string is validated (`^\d+\.\d+\.\d+([-.]?(a|b|rc)\.?\d+)?$`) and then looked up as a release, so it never reaches a URL or argv unchecked.
 
 ### Backup before the update
