@@ -30,6 +30,9 @@ from athena.packages.base import (
 
 _WINGET_NONE = "No package found"
 _WINGET_FLAGS = ["--accept-source-agreements", "--disable-interactivity"]
+# `source list` and `source remove` take no --accept-source-agreements: winget rejects the
+# whole command.
+_WINGET_SOURCE_FLAGS = ["--disable-interactivity"]
 
 
 def _winget_rows(text: str) -> list[list[str]]:
@@ -149,7 +152,9 @@ class Winget(PackageManager):
     async def list_sources(self) -> "list[PackageSource]":
         from athena.packages.base import PackageSource
 
-        out = await self._read(["winget", "source", "list", *_WINGET_FLAGS], "winget source list")
+        out = await self._read(
+            ["winget", "source", "list", *_WINGET_SOURCE_FLAGS], "winget source list"
+        )
         sources = []
         for line in out.splitlines():
             parts = line.split()
@@ -166,7 +171,7 @@ class Winget(PackageManager):
         return argv
 
     def remove_source_argv(self, name: str) -> list[str]:
-        return ["winget", "source", "remove", "--name", name, *_WINGET_FLAGS]
+        return ["winget", "source", "remove", "--name", name, *_WINGET_SOURCE_FLAGS]
 
     def install_argv(self, name: str, source: str | None = None) -> list[str]:
         return ["winget", "install", *self._target(name), "--accept-package-agreements"]

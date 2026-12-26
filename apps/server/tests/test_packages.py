@@ -335,6 +335,20 @@ def test_winget_no_match_exit_code_is_empty() -> None:
     assert asyncio.run(pk_win.Winget(run).search("zzz")) == []
 
 
+def test_winget_source_commands_skip_the_flag_they_reject() -> None:
+    seen: list[list[str]] = []
+
+    async def run(argv, env):
+        seen.append(argv)
+        return CmdResult(0, "Name   Argument\n-------------\nwinget https://x.example/cache\n", "")
+
+    winget = pk_win.Winget(run)
+    assert [s.name for s in asyncio.run(winget.list_sources())] == ["winget"]
+    for argv in (seen[0], winget.remove_source_argv("winget")):
+        assert "--accept-source-agreements" not in argv
+    assert "--accept-source-agreements" in winget.add_source_argv("corp", "https://x.example")
+
+
 def test_scoop_parsers() -> None:
     results = {r.name: r for r in pk_win.parse_scoop_search(fx("scoop/search.txt"))}
     assert results["gojq"].version == "0.12.16" and results["jid"].source == "main"
@@ -407,6 +421,8 @@ def test_real_tool_reads(manager_id: str) -> None:
     if not shutil.which(REAL_PROBE[manager_id]):
         pytest.skip(f"{manager_id} isn't on this machine")
     pm = MANAGERS[manager_id]()
+    if manager_id == "winget":  # fails if winget rejects an argument
+        assert asyncio.run(pm.list_sources())
     installed = asyncio.run(pm.installed())
     if not installed:
         pytest.skip(f"{manager_id} reports nothing installed on this runner")
