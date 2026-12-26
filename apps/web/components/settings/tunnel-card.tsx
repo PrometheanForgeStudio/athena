@@ -69,6 +69,7 @@ import { JobDialog } from "@/components/job-dialog"
 import { CloudflareSettings } from "@/components/settings/cloudflare-settings"
 import { patchSystemSettings } from "@/components/settings/system-settings"
 import { CopyField } from "@/components/settings/copy-field"
+import { TunnelPortsCard } from "@/components/settings/tunnel-ports-card"
 import { TunnelQr } from "@/components/tunnel/tunnel-qr"
 
 type TunnelProvider = "cloudflare" | "tailscale" | "ngrok"
@@ -718,6 +719,8 @@ export function TunnelCard() {
           }}
         />
       </Card>
+      {/* Its ports are on the Tailscale address. */}
+      {settings && provider === "tailscale" ? <TunnelPortsCard /> : null}
       {user.is_admin &&
         settings?.tunnel_enabled &&
         provider === "cloudflare" &&
