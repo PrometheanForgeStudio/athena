@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.0-rc.25](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.24...v0.1.0-rc.25) (2026-12-26)
+
+
+### Features
+
+* **cloud:** install rclone from the Cloud storage page ([#521](https://github.com/PrometheanForgeStudio/athena/issues/521)) ([ece6e1f](https://github.com/PrometheanForgeStudio/athena/commit/ece6e1f43ec24bd6d239e0900fff318c08168a0e))
+* **containers:** remove all unused images ([#522](https://github.com/PrometheanForgeStudio/athena/issues/522)) ([5847873](https://github.com/PrometheanForgeStudio/athena/commit/584787332a38946a6b3cab4fe15ac16a9e6081b9))
+* **tunnel:** manage every Cloudflare address, Athena's included ([#512](https://github.com/PrometheanForgeStudio/athena/issues/512)) ([a9892cf](https://github.com/PrometheanForgeStudio/athena/commit/a9892cf5c3ab56c0fef763397c8c254f89305491))
+
+
+### Bug Fixes
+
+* **cloud:** keep the rclone install dialog open until it finishes ([#523](https://github.com/PrometheanForgeStudio/athena/issues/523)) ([4a2bc31](https://github.com/PrometheanForgeStudio/athena/commit/4a2bc31690666d01aec01b73a420c817e3474543))
+* **db:** upgrade databases that have the first 0026 column name ([#516](https://github.com/PrometheanForgeStudio/athena/issues/516)) ([252ff9e](https://github.com/PrometheanForgeStudio/athena/commit/252ff9ee7528f32bb79baa7620ac5f262d935b12))
+* **tunnel:** call a custom address by its name in the list, not its target ([#520](https://github.com/PrometheanForgeStudio/athena/issues/520)) ([f5c1aec](https://github.com/PrometheanForgeStudio/athena/commit/f5c1aec3b021e57e87b185c0e38689ce42b1ffad))
+* **tunnel:** keep the last email while Athena is protected; tunnel list and status line ([#514](https://github.com/PrometheanForgeStudio/athena/issues/514)) ([fd46799](https://github.com/PrometheanForgeStudio/athena/commit/fd467996033759ab346c4a7f3ebbea7fe5064e06))
+* **updates:** let release candidates find newer releases ([#517](https://github.com/PrometheanForgeStudio/athena/issues/517)) ([c077831](https://github.com/PrometheanForgeStudio/athena/commit/c0778318626d9b21bd6c1b3326eb23362dd297a1))
+
 ## [0.1.0-rc.24](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.23...v0.1.0-rc.24) (2026-12-26)
 
 
