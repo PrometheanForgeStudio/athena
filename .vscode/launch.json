@@ -1,6 +1,6 @@
 {
-  // Debug configurations for Athena. Dev data lives in .dev-data/ (git-ignored),
-  // never in the data dir of an installed Athena.
+  // Debug configurations for Athena. Dev data lives in .dev-data/ (git-ignored); only
+  // "Server: debug installed Athena" uses the installed one's data.
   // Python configs need the Python Debugger extension (ms-python.debugpy) and
   // `uv sync` run once in apps/server.
   "version": "0.2.0",
@@ -28,6 +28,28 @@
       "python": "${workspaceFolder}/apps/server/.venv/bin/python",
       "windows": { "python": "${workspaceFolder}/apps/server/.venv/Scripts/python.exe" },
       "preLaunchTask": "build: all",
+      "justMyCode": false,
+      "console": "integratedTerminal"
+    },
+    {
+      // This checkout's code on the installed Athena's data and port (macOS). Stops the
+      // installed service while debugging and starts it again afterwards. Database
+      // migrations from this checkout change the real data.
+      "name": "Server: debug installed Athena (macOS)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "athena",
+      "args": ["serve"],
+      "cwd": "${workspaceFolder}/apps/server",
+      // SERVE_CHILD runs the server in this process, so breakpoints are hit.
+      "env": {
+        "ATHENA_SERVE_CHILD": "1",
+        "ATHENA_WEB_DIR": "${workspaceFolder}/apps/web/out",
+        "PATH": "/opt/homebrew/bin:/usr/local/bin:${env:HOME}/.local/bin:${env:PATH}"
+      },
+      "python": "${workspaceFolder}/apps/server/.venv/bin/python",
+      "preLaunchTask": "installed: build and stop",
+      "postDebugTask": "installed: start",
       "justMyCode": false,
       "console": "integratedTerminal"
     },

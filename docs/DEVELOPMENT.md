@@ -145,3 +145,13 @@ Nothing an agent needs later should live only in a chat or in an agent's private
 | Hermes hides a skill | Its scanner rated it unsafe; see `docs/agents/tooling.md` → Changing tooling |
 | RTK or TokenEconomizer misbehaves | `rtk gain` shows what RTK does; `~/.tokeneconomizer/bin/te doctor` checks TokenEconomizer. Remove a hook from the agent's user config to turn it off |
 | Claude Code says setup is missing at start-up | Run `node scripts/agents-setup.mjs` and restart |
+
+## Debug on an installed Athena's data (macOS)
+
+In VS Code, run **Server: debug installed Athena (macOS)** after `pnpm install` and `uv sync` in
+`apps/server`. It builds the web UI, stops the installed service, runs this checkout under the
+debugger on the installed data and port, and starts the service again when you stop. The data is
+real: a migration from your checkout stays, and the installed release may not start on it.
+
+To replace the installed version with a local build instead: `bash scripts/build-wheel.sh`, then
+`bash scripts/install.sh --wheel dist/athena_server-*.whl --no-runtime`.
