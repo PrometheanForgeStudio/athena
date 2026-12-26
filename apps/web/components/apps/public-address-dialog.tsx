@@ -133,11 +133,7 @@ function Body({ name, onClose }: { name: string; onClose: () => void }) {
                 />
                 <InputGroupAddon align="inline-end">
                   <InputGroupText>
-                    {addressSuffix(
-                      publishing.domain,
-                      publishing.base,
-                      publishing.format
-                    )}
+                    {addressSuffix(publishing.domain, publishing.base)}
                   </InputGroupText>
                 </InputGroupAddon>
               </InputGroup>

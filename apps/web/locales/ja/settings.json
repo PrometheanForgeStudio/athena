@@ -174,8 +174,6 @@
       "quickHelp": "アカウント不要のランダムな trycloudflare.com アドレスです。トンネルを開始するたびに変わります。",
       "apiToken": "トンネルトークン",
       "apiTokenPlaceholder": "このトンネル用に Cloudflare が表示するトークン（API トークンではありません）",
-      "tunnelName": "トンネル名",
-      "tunnelNameHelp": "Cloudflare アカウント内の名前付きトンネル。",
       "domainHelp": "トンネルを指す DNS レコードが必要です。",
       "byHand": "手動で設定"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "ドメインを選択",
     "base": "ベースドメイン",
     "baseHelp": "Athena は {{athena}}、アプリは {{app}} になります。",
-    "format": "アドレスの形式",
-    "dotWarning": "この形式には Cloudflare の有料の Advanced Certificate Manager が必要です。ない場合、ブラウザーに証明書エラーが表示されます。",
     "tunnelName": "トンネル名",
     "create": "トンネルを作成して開始",
     "createHelp": "Athena が Cloudflare アカウントにトンネルを作成し、DNS レコードを追加して開始します。",

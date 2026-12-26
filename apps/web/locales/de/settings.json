@@ -174,8 +174,6 @@
       "quickHelp": "Eine zufällige trycloudflare.com-Adresse, die kein Konto braucht. Sie ändert sich bei jedem Start des Tunnels.",
       "apiToken": "Tunnel-Token",
       "apiTokenPlaceholder": "Das Token, das Cloudflare für diesen Tunnel anzeigt (kein API-Token)",
-      "tunnelName": "Tunnelname",
-      "tunnelNameHelp": "Der benannte Tunnel in deinem Cloudflare-Konto.",
       "domainHelp": "Braucht einen DNS-Eintrag, der auf den Tunnel zeigt.",
       "byHand": "Manuell einrichten"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "Domain auswählen",
     "base": "Basisdomain",
     "baseHelp": "Athena erhält {{athena}}, Apps erhalten {{app}}.",
-    "format": "Adressformat",
-    "dotWarning": "Dieses Format benötigt den kostenpflichtigen Advanced Certificate Manager von Cloudflare. Ohne ihn zeigen Browser einen Zertifikatsfehler.",
     "tunnelName": "Tunnelname",
     "create": "Tunnel erstellen und starten",
     "createHelp": "Athena erstellt den Tunnel in deinem Cloudflare-Konto, legt den DNS-Eintrag an und startet ihn.",

@@ -174,8 +174,6 @@
       "quickHelp": "隨機的 trycloudflare.com 位址，不需要帳號。每次啟動通道都會改變。",
       "apiToken": "通道權杖",
       "apiTokenPlaceholder": "Cloudflare 為此通道顯示的權杖（不是 API 權杖）",
-      "tunnelName": "通道名稱",
-      "tunnelNameHelp": "你 Cloudflare 帳號中的具名通道。",
       "domainHelp": "需要一筆指向該通道的 DNS 記錄。",
       "byHand": "手動設定"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "選擇網域",
     "base": "基底網域",
     "baseHelp": "Athena 使用 {{athena}}，應用程式使用 {{app}}。",
-    "format": "網址格式",
-    "dotWarning": "此格式需要 Cloudflare 的付費服務 Advanced Certificate Manager，否則瀏覽器會顯示憑證錯誤。",
     "tunnelName": "通道名稱",
     "create": "建立通道並啟動",
     "createHelp": "Athena 會在你的 Cloudflare 帳戶中建立通道、新增 DNS 記錄並啟動。",

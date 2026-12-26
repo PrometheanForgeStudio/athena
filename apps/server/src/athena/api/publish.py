@@ -2,7 +2,6 @@
 
 import asyncio
 import re
-from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -40,7 +39,6 @@ class PublishingOut(BaseModel):
     """What's still needed before an app can be published: "tunnel", "domain", "token"."""
     domain: str
     base: str
-    format: Literal["dot", "dash"]
     athena_url: str | None
     """Athena's own public address, when Athena made it."""
     old_athena_urls: list[str]
@@ -63,7 +61,6 @@ class PublishingIn(BaseModel):
 
     domain: str | None = Field(default=None, max_length=253)
     base: str | None = Field(default=None, max_length=63)
-    format: Literal["dot", "dash"] | None = None
     emails: list[str] | None = Field(default=None, max_length=50)
     api_token: str | None = Field(default=None, max_length=512)
     publish_all: bool | None = None
@@ -105,7 +102,6 @@ def _out(request: Request) -> PublishingOut:
         missing=settings.missing,
         domain=settings.domain,
         base=settings.base,
-        format="dash" if settings.format == "dash" else "dot",
         athena_url=f"https://{settings.athena_host}" if settings.athena_host in mine else None,
         old_athena_urls=[f"https://{h}" for h in mine if h != settings.athena_host],
         tunnel_name=settings.tunnel_name,
@@ -153,7 +149,6 @@ async def set_publishing(
     rows = _publisher(request).rows()
     published = any(r.app_name != publish.ATHENA for r in rows)
     before = [plain.get(k) or "" for k in ("publish_domain", "publish_base")]
-    before.append(plain.get("publish_format") or "dot")
     if body.domain is not None:
         domain = body.domain.strip().lower().strip(".")
         if domain and not publish.DOMAIN.fullmatch(domain):
@@ -169,10 +164,7 @@ async def set_publishing(
                 "The base domain is one name: letters, digits and dashes",
             )
         plain["publish_base"] = base
-    if body.format is not None:
-        plain["publish_format"] = body.format
     after = [plain.get(k) or "" for k in ("publish_domain", "publish_base")]
-    after.append(plain.get("publish_format") or "dot")
     if published and before != after:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Remove the public addresses before changing the domain"

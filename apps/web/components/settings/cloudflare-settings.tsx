@@ -7,7 +7,10 @@ import { FieldError } from "@workspace/ui/components/field"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { CloudflareAddressesCard } from "@/components/settings/cloudflare-addresses-card"
-import { CloudflareDomainCard } from "@/components/settings/cloudflare-domain-card"
+import {
+  CloudflareDomainCard,
+  type ByHand,
+} from "@/components/settings/cloudflare-domain-card"
 
 export type Publishing = Schemas["PublishingOut"]
 
@@ -17,10 +20,12 @@ export type Publishing = Schemas["PublishingOut"]
  */
 export function CloudflareSettings({
   quick,
+  byHand,
   onTunnelChanged,
 }: {
   /** A temporary trycloudflare.com address: no domain involved. */
   quick: boolean
+  byHand: ByHand
   onTunnelChanged(): void
 }) {
   const [publishing, setPublishing] = React.useState<Publishing | null>(null)
@@ -45,6 +50,7 @@ export function CloudflareSettings({
       {quick ? null : (
         <CloudflareDomainCard
           publishing={publishing}
+          byHand={byHand}
           onSaved={setPublishing}
           onSetUp={() => {
             void load()
@@ -53,7 +59,10 @@ export function CloudflareSettings({
         />
       )}
       {/* Addresses made earlier stay manageable in quick mode. */}
-      {!quick || publishing.apps.length > 0 ? (
+      {!quick ||
+      publishing.apps.length > 0 ||
+      publishing.athena_url ||
+      publishing.old_athena_urls.length > 0 ? (
         <CloudflareAddressesCard
           quick={quick}
           publishing={publishing}

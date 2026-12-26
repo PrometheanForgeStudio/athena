@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ChevronRightIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { api, errorMessage, type Schemas } from "@workspace/api-client"
@@ -13,8 +14,12 @@ import {
   CardTitle,
 } from "@workspace/ui/components/card"
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@workspace/ui/components/collapsible"
+import {
   Field,
-  FieldContent,
   FieldDescription,
   FieldError,
   FieldGroup,
@@ -33,26 +38,33 @@ import { toast } from "@workspace/ui/components/toast"
 
 import { JobDialog } from "@/components/job-dialog"
 import type { Publishing } from "@/components/settings/cloudflare-settings"
-import { CopyField } from "@/components/settings/copy-field"
 import { addressSuffix } from "@/lib/publish-address"
 
-type Format = Publishing["format"]
+/** A tunnel the admin made in Cloudflare's dashboard, stored as typed. */
+export type ByHand = {
+  /** Athena's address, as stored. */
+  host: string
+  tokenSet: boolean
+  save(config: Record<string, string>): Promise<boolean>
+}
+
 type Job = Schemas["JobOut"]
 
 /** The API token and domain, then the tunnel that serves them. */
 export function CloudflareDomainCard({
   publishing,
+  byHand,
   onSaved,
   onSetUp,
 }: {
   publishing: Publishing
+  byHand: ByHand
   onSaved: (next: Publishing) => void
   onSetUp: () => void
 }) {
   const { t } = useTranslation("settings")
   const [domain, setDomain] = React.useState(publishing.domain)
   const [base, setBase] = React.useState(publishing.base)
-  const [format, setFormat] = React.useState<Format>(publishing.format)
   const [token, setToken] = React.useState("")
   const [name, setName] = React.useState(publishing.tunnel_name || "athena")
   const [zones, setZones] = React.useState<string[]>([])
@@ -60,6 +72,16 @@ export function CloudflareDomainCard({
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [job, setJob] = React.useState<Job | null>(null)
+  const [runToken, setRunToken] = React.useState("")
+  const [host, setHost] = React.useState(byHand.host)
+  // "Create tunnel" changes what's stored: a stale field would save the old address back.
+  const stored = `${publishing.tunnel_name} ${byHand.host}`
+  const [seen, setSeen] = React.useState(stored)
+  if (seen !== stored) {
+    setSeen(stored)
+    setName(publishing.tunnel_name || "athena")
+    setHost(byHand.host)
+  }
 
   React.useEffect(() => {
     if (!publishing.token_set) return
@@ -72,22 +94,15 @@ export function CloudflareDomainCard({
   const dirty =
     token !== "" ||
     domain !== publishing.domain ||
-    base !== publishing.base ||
-    format !== publishing.format
+    base !== publishing.base
 
-  const suffix = domain ? addressSuffix(domain, base, format) : ""
-  const examples: { value: Format; label: string }[] = (
-    ["dot", "dash"] as const
-  ).map((value) => ({
-    value,
-    label: `app${addressSuffix(domain || "example.com", base || "home", value)}`,
-  }))
+  const suffix = domain ? addressSuffix(domain, base) : ""
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     const { data, error: err } = await api.PUT("/api/publish", {
-      body: { domain, base, format, api_token: token || null },
+      body: { domain, base, api_token: token || null },
     })
     setBusy(false)
     if (!data) {
@@ -103,19 +118,19 @@ export function CloudflareDomainCard({
     toast.add({ type: "success", title: t("publish.saved") })
   }
 
-  async function removeOld(url: string) {
+  async function saveByHand(e: React.FormEvent) {
+    e.preventDefault()
     setBusy(true)
-    const { data, error: err } = await api.DELETE(
-      "/api/publish/athena/{hostname}",
-      { params: { path: { hostname: new URL(url).hostname } } }
-    )
+    const saved = await byHand.save({
+      tunnel_name: name,
+      domain: host.trim(),
+      // Left empty, the stored one is kept.
+      ...(runToken ? { api_token: runToken } : {}),
+    })
     setBusy(false)
-    if (!data) {
-      setError(errorMessage(err))
-      return
-    }
-    setError(null)
-    onSaved(data)
+    if (!saved) return
+    setRunToken("")
+    onSetUp()
   }
 
   async function createTunnel() {
@@ -203,32 +218,6 @@ export function CloudflareDomainCard({
                   : null}
               </FieldDescription>
             </Field>
-            {base ? (
-              <Field>
-                <FieldLabel htmlFor="publish-format">
-                  {t("publish.format")}
-                </FieldLabel>
-                <Select
-                  items={examples}
-                  value={format}
-                  onValueChange={(value) => value && setFormat(value as Format)}
-                >
-                  <SelectTrigger id="publish-format" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {examples.map((example) => (
-                      <SelectItem key={example.value} value={example.value}>
-                        {example.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {format === "dot" ? (
-                  <FieldDescription>{t("publish.dotWarning")}</FieldDescription>
-                ) : null}
-              </Field>
-            ) : null}
             {error ? <FieldError>{error}</FieldError> : null}
             <Button
               type="submit"
@@ -240,31 +229,6 @@ export function CloudflareDomainCard({
 
             <FieldSeparator />
 
-            {publishing.athena_url ? (
-              <CopyField
-                id="publish-athena"
-                label={t("publish.athenaAt")}
-                value={publishing.athena_url}
-              />
-            ) : null}
-            {publishing.old_athena_urls.map((url) => (
-              <Field key={url} orientation="horizontal">
-                <FieldContent>
-                  <FieldDescription className="break-all">
-                    {url}
-                  </FieldDescription>
-                </FieldContent>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void removeOld(url)}
-                >
-                  {t("publish.remove")}
-                </Button>
-              </Field>
-            ))}
             <Field>
               <FieldLabel htmlFor="publish-tunnel">
                 {t("publish.tunnelName")}
@@ -299,6 +263,61 @@ export function CloudflareDomainCard({
             onFinished={onSetUp}
           />
         </form>
+        <Collapsible className="pt-4">
+          <CollapsibleTrigger render={<Button variant="ghost" />}>
+            <ChevronRightIcon data-icon="inline-start" />
+            {t("tunnel.cloudflare.byHand")}
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <form onSubmit={saveByHand} className="pt-4">
+              <FieldGroup>
+                <FieldDescription>
+                  {t("tunnel.cloudflare.byHandHelp")}
+                </FieldDescription>
+                <Field>
+                  <FieldLabel htmlFor="cf-run-token">
+                    {t("tunnel.cloudflare.apiToken")}
+                  </FieldLabel>
+                  <Input
+                    id="cf-run-token"
+                    type="password"
+                    value={runToken}
+                    placeholder={
+                      byHand.tokenSet
+                        ? t("tunnel.secretSaved")
+                        : t("tunnel.cloudflare.apiTokenPlaceholder")
+                    }
+                    autoComplete="off"
+                    onChange={(e) => setRunToken(e.target.value)}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="cf-host">
+                    {t("publish.athenaAt")}
+                  </FieldLabel>
+                  <Input
+                    id="cf-host"
+                    value={host}
+                    placeholder="athena.example.com"
+                    autoComplete="off"
+                    onChange={(e) => setHost(e.target.value)}
+                  />
+                  <FieldDescription>
+                    {t("tunnel.cloudflare.domainHelp")}
+                  </FieldDescription>
+                </Field>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="self-start"
+                  disabled={busy || !name}
+                >
+                  {t("tunnel.saveChanges")}
+                </Button>
+              </FieldGroup>
+            </form>
+          </CollapsibleContent>
+        </Collapsible>
       </CardContent>
     </Card>
   )

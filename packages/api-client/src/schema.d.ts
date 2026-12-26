@@ -6365,8 +6365,6 @@ export interface components {
             domain?: string | null;
             /** Base */
             base?: string | null;
-            /** Format */
-            format?: ("dot" | "dash") | null;
             /** Emails */
             emails?: string[] | null;
             /** Api Token */
@@ -6386,11 +6384,6 @@ export interface components {
             domain: string;
             /** Base */
             base: string;
-            /**
-             * Format
-             * @enum {string}
-             */
-            format: "dot" | "dash";
             /** Athena Url */
             athena_url: string | null;
             /** Old Athena Urls */

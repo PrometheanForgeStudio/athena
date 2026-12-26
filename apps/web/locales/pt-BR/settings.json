@@ -174,8 +174,6 @@
       "quickHelp": "Um endereço aleatório trycloudflare.com que não precisa de conta. Muda toda vez que o túnel inicia.",
       "apiToken": "Token do túnel",
       "apiTokenPlaceholder": "O token que a Cloudflare mostra para este túnel (não é um token de API)",
-      "tunnelName": "Nome do túnel",
-      "tunnelNameHelp": "O túnel nomeado na sua conta da Cloudflare.",
       "domainHelp": "Precisa de um registro DNS apontando para o túnel.",
       "byHand": "Configurar manualmente"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "Escolha um domínio",
     "base": "Domínio base",
     "baseHelp": "O Athena recebe {{athena}} e os apps recebem {{app}}.",
-    "format": "Formato do endereço",
-    "dotWarning": "Este formato exige o Advanced Certificate Manager pago da Cloudflare. Sem ele, os navegadores mostram um erro de certificado.",
     "tunnelName": "Nome do túnel",
     "create": "Criar túnel e iniciar",
     "createHelp": "O Athena cria o túnel na sua conta da Cloudflare, adiciona o registro DNS e o inicia.",

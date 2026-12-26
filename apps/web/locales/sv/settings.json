@@ -174,8 +174,6 @@
       "quickHelp": "En slumpmässig trycloudflare.com-adress som inte kräver något konto. Den ändras varje gång tunneln startar.",
       "apiToken": "Tunneltoken",
       "apiTokenPlaceholder": "Token som Cloudflare visar för den här tunneln (inte en API-token)",
-      "tunnelName": "Tunnelnamn",
-      "tunnelNameHelp": "Den namngivna tunneln i ditt Cloudflare-konto.",
       "domainHelp": "Kräver en DNS-post som pekar på tunneln.",
       "byHand": "Ställ in för hand"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "Välj en domän",
     "base": "Basdomän",
     "baseHelp": "Athena får {{athena}}, appar får {{app}}.",
-    "format": "Adressformat",
-    "dotWarning": "Det här formatet kräver Cloudflares betaltjänst Advanced Certificate Manager. Utan den visar webbläsare ett certifikatfel.",
     "tunnelName": "Tunnelns namn",
     "create": "Skapa tunnel och starta",
     "createHelp": "Athena skapar tunneln i ditt Cloudflare-konto, lägger till DNS-posten och startar den.",

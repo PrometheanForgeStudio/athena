@@ -108,6 +108,14 @@ export function CloudflareAddressesCard({
     toast.add({ type: "success", title: t("publish.saved") })
   }
 
+  // Athena's address first, then the ones it had before, which can be removed.
+  const athena = [
+    ...(publishing.athena_url
+      ? [{ url: publishing.athena_url, old: false }]
+      : []),
+    ...publishing.old_athena_urls.map((url) => ({ url, old: true })),
+  ].map((a) => ({ ...a, hostname: new URL(a.url).hostname }))
+
   async function remove({ app, hostname, target }: Publishing["apps"][number]) {
     const data = await run(
       target
@@ -137,8 +145,49 @@ export function CloudflareAddressesCard({
               </AlertDescription>
             </Alert>
           ) : null}
-          {publishing.apps.length > 0 ? (
+          {athena.length + publishing.apps.length > 0 ? (
             <ItemGroup>
+              {athena.map(({ hostname, url, old }) => (
+                <Item key={hostname} variant="outline" size="sm">
+                  <ItemContent className="min-w-0">
+                    <ItemTitle>Athena</ItemTitle>
+                    <ItemDescription className="font-mono break-all">
+                      {hostname}
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("publish.visit", { name: hostname })}
+                      render={
+                        <a href={url} target="_blank" rel="noreferrer" />
+                      }
+                      nativeButton={false}
+                    >
+                      <ExternalLinkIcon />
+                    </Button>
+                    {old ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("publish.removeApp", { name: hostname })}
+                        disabled={busy}
+                        onClick={() =>
+                          void run(
+                            api.DELETE("/api/publish/athena/{hostname}", {
+                              params: { path: { hostname } },
+                            })
+                          )
+                        }
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    ) : null}
+                  </ItemActions>
+                </Item>
+              ))}
               {publishing.apps.map((app) => (
                 <Item key={app.hostname} variant="outline" size="sm">
                   <ItemContent className="min-w-0">
@@ -351,11 +400,7 @@ function AddMapping({
               />
               <InputGroupAddon align="inline-end">
                 <InputGroupText>
-                  {addressSuffix(
-                    publishing.domain,
-                    publishing.base,
-                    publishing.format
-                  )}
+                  {addressSuffix(publishing.domain, publishing.base)}
                 </InputGroupText>
               </InputGroupAddon>
             </InputGroup>

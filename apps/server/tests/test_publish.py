@@ -15,7 +15,7 @@ from athena.tunnel import autostart as tunnel_autostart
 from athena.tunnel import cloudflare_api, get_provider
 from athena.tunnel.base import TunnelStatus
 from athena.tunnel.cloudflare_api import CloudflareError
-from athena.tunnel.publish import default_label
+from athena.tunnel.publish import Settings, default_label
 
 
 class FakeCloudflare:
@@ -231,32 +231,15 @@ def test_lists_the_domains(client: TestClient, cf: FakeCloudflare) -> None:
     assert client.get("/api/publish/zones").json() == ["example.com", "other.org"]
 
 
-@pytest.mark.parametrize(
-    ("fmt", "athena", "app"),
-    [
-        ("dot", "athena.mac.example.com", "hermes.mac.example.com"),
-        ("dash", "athena-mac.example.com", "hermes-mac.example.com"),
-    ],
-)
-def test_base_domain_formats(
-    client: TestClient, cf: FakeCloudflare, cloudflared: list, fmt: str, athena: str, app: str
+def test_the_base_domain_stays_one_level_down(
+    client: TestClient, cf: FakeCloudflare, cloudflared: list[dict]
 ) -> None:
-    set_up_from_athena(client, base="Mac", format=fmt, emails=["me@x.io"])
-    job = create_tunnel(client)
-    assert job["status"] == "succeeded", job
-    assert "run-token" not in str(job)
-    assert cf.tunnels["athena-mac"] == "t1"
-    assert cloudflared[0]["api_token"] == "run-token"
-    assert cloudflared[0]["domain"] == athena
-
-    out = client.get("/api/publish").json()
-    assert (out["athena_url"], out["apps"], out["missing"]) == (f"https://{athena}", [], [])
-    rule = next(r for r in cf.config["ingress"] if r.get("hostname") == athena)
-    assert rule["service"].startswith("http://127.0.0.1:")
-    assert cf.access == {}, "Athena signs people in itself"
-
-    assert publish(client).json()["apps"][0]["hostname"] == app
-    assert publish(client, "athena").status_code == 409
+    set_up_from_athena(client, base="Mac", emails=["me@x.io"])
+    assert create_tunnel(client)["status"] == "succeeded"
+    assert client.get("/api/publish").json()["athena_url"] == "https://athena-mac.example.com"
+    res = client.put("/api/publish/apps/hermes", json={"subdomain": "hermes"})
+    assert res.status_code == 200, res.text
+    assert res.json()["apps"][0]["hostname"] == "hermes-mac.example.com"
 
 
 def test_changing_the_domain_moves_athena(
@@ -683,3 +666,24 @@ def test_a_mapping_is_refused(client: TestClient, cf: FakeCloudflare) -> None:
 
 def published_hosts(client: TestClient) -> list[str]:
     return [a["hostname"] for a in client.get("/api/publish").json()["apps"]]
+
+
+def test_an_address_in_the_retired_format_is_replaced(
+    client: TestClient,
+    cf: FakeCloudflare,
+    cloudflared: list[dict],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    set_up_from_athena(client, base="mac", emails=["me@x.io"])
+    assert create_tunnel(client)["status"] == "succeeded"
+    with monkeypatch.context() as old:
+        old.setattr(Settings, "host", lambda s, label: f"{label}.{s.base}.{s.domain}")
+        assert switch(client, True).status_code == 200
+    apps = client.get("/api/publish").json()["apps"]
+    assert "hermes.mac.example.com" in [a["hostname"] for a in apps]
+
+    res = client.post("/api/publish/sync")
+
+    assert res.status_code == 200, res.text
+    hosts = [a["hostname"] for a in res.json()["apps"] if a["app"] == "hermes"]
+    assert hosts == ["hermes-mac.example.com"]

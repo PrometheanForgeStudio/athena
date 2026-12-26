@@ -174,8 +174,6 @@
       "quickHelp": "계정이 필요 없는 무작위 trycloudflare.com 주소예요. 터널을 시작할 때마다 바뀌어요.",
       "apiToken": "터널 토큰",
       "apiTokenPlaceholder": "Cloudflare가 이 터널에 표시하는 토큰 (API 토큰 아님)",
-      "tunnelName": "터널 이름",
-      "tunnelNameHelp": "Cloudflare 계정에 있는 이름이 지정된 터널이에요.",
       "domainHelp": "터널을 가리키는 DNS 레코드가 필요해요.",
       "byHand": "직접 설정"
     },
@@ -456,8 +454,6 @@
     "pickDomain": "도메인 선택",
     "base": "기본 도메인",
     "baseHelp": "Athena는 {{athena}}, 앱은 {{app}} 주소를 받습니다.",
-    "format": "주소 형식",
-    "dotWarning": "이 형식에는 Cloudflare의 유료 Advanced Certificate Manager가 필요합니다. 없으면 브라우저에 인증서 오류가 표시됩니다.",
     "tunnelName": "터널 이름",
     "create": "터널 만들고 시작",
     "createHelp": "Athena가 Cloudflare 계정에 터널을 만들고 DNS 레코드를 추가한 뒤 시작합니다.",
