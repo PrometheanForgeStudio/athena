@@ -20,13 +20,20 @@ VALID = re.compile(r"/apps/(?!(?:new|view)$)[a-z0-9][a-z0-9_-]*")
 
 
 def upgrade() -> None:
-    op.add_column(
-        "apps",
-        sa.Column("caddy_keep_prefix", sa.Boolean(), nullable=False, server_default=sa.false()),
-    )
-    op.add_column("apps", sa.Column("caddy_port", sa.Integer(), nullable=True))
-    # Paths could be anything ("/home-assistant"); now they live under /apps/.
     conn = op.get_bind()
+    columns = {c["name"] for c in sa.inspect(conn).get_columns("apps")}
+    # 0026 first made this column as `tunnel_path` (rc.8 to rc.16) and was renamed in place.
+    if "caddy_path" not in columns:
+        op.execute("ALTER TABLE apps RENAME COLUMN tunnel_path TO caddy_path")
+    # SQLite kept what an upgrade that failed had already added.
+    if "caddy_keep_prefix" not in columns:
+        op.add_column(
+            "apps",
+            sa.Column("caddy_keep_prefix", sa.Boolean(), nullable=False, server_default=sa.false()),
+        )
+    if "caddy_port" not in columns:
+        op.add_column("apps", sa.Column("caddy_port", sa.Integer(), nullable=True))
+    # Paths could be anything ("/home-assistant"); now they live under /apps/.
     rows = conn.execute(
         sa.text("SELECT id, name, caddy_path FROM apps WHERE caddy_path IS NOT NULL ORDER BY id")
     ).all()
