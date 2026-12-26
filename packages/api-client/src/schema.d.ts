@@ -521,7 +521,7 @@ export interface paths {
         put?: never;
         /**
          * Prune Images
-         * @description Remove untagged images that no container uses.
+         * @description Remove images that no container uses: the untagged ones, or with `all` every one.
          */
         post: operations["pruneContainerImages"];
         delete?: never;
@@ -8303,7 +8303,9 @@ export interface operations {
     };
     pruneContainerImages: {
         parameters: {
-            query?: never;
+            query?: {
+                all?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8317,6 +8319,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImagePruneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

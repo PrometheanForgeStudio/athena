@@ -39,6 +39,7 @@ class FakeEngine:
             container("db", IMAGE, ["shared"], ["common"]),
         ]
         self.removed: list[str] = []
+        self.pruned_all = False
 
     def request(self, method: str, path: str, body: object = None) -> Any:
         if method == "DELETE":
@@ -68,6 +69,12 @@ class FakeEngine:
                 "Name": name,
                 "IPAM": {"Config": [{"Subnet": "10.1.0.0/24"}]},
             }
+        if path == "/images/json" and self.pruned_all:
+            return [{"Id": IMAGE, "RepoTags": ["nginx:1"], "Size": 5, "Created": 0}]
+        if path == "/images/prune?filters=%7B%22dangling%22%3A%5B%22false%22%5D%7D":
+            self.pruned_all = True
+            layers = [{"Untagged": "a/b:1"}, {"Deleted": SPARE}, {"Deleted": "layer"}]
+            return {"ImagesDeleted": layers, "SpaceReclaimed": 9}
         if path == "/images/json":
             return [
                 {"Id": IMAGE, "RepoTags": ["nginx:1"], "Size": 5, "Created": 0},
@@ -127,6 +134,15 @@ def test_images(web: tuple[TestClient, FakeEngine]) -> None:
     assert engine.removed == ["/images/a/b:1", "/images/a/b:2"]
     assert client.post("/api/containers/images/prune").json() == {"removed": 1, "reclaimed": 7}
     assert client.post("/api/containers/images/pull", json={"image": "-x"}).status_code == 422
+
+
+def test_pruning_all_unused_images_counts_images_not_layers(
+    web: tuple[TestClient, FakeEngine],
+) -> None:
+    client, engine = web
+    res = client.post("/api/containers/images/prune?all=true")
+    assert res.json() == {"removed": 1, "reclaimed": 9}
+    assert engine.pruned_all
 
 
 def member(name: str, state: str = "exited", needs: str = "") -> SimpleNamespace:

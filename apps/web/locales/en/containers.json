@@ -271,10 +271,14 @@
     "removeDescription": "The image is deleted under all its names. It can be pulled again later, if it was pulled from a registry.",
     "prune": "Remove untagged",
     "pruneTitle": "Remove untagged images?",
-    "pruneFailed": "Couldn't remove untagged images",
+    "pruneFailed": "Couldn't remove unused images",
     "pruned_one": "Removed {{count}} image, freeing {{size}}",
     "pruned_other": "Removed {{count}} images, freeing {{size}}",
     "pruneDescription_one": "{{count}} image with no tag and no container is deleted (up to {{size}}).",
-    "pruneDescription_other": "{{count}} images with no tag and no container are deleted (up to {{size}})."
+    "pruneDescription_other": "{{count}} images with no tag and no container are deleted (up to {{size}}).",
+    "pruneAll": "Remove all unused",
+    "pruneAllTitle": "Remove all unused images?",
+    "pruneAllDescription_one": "{{count}} image with no container is deleted (up to {{size}}). An app that's taken down downloads it again when it starts; an image built on this computer is lost.",
+    "pruneAllDescription_other": "{{count}} images with no container are deleted (up to {{size}}). Apps that are taken down download theirs again when they start; images built on this computer are lost."
   }
 }

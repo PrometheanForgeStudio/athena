@@ -77,8 +77,11 @@ export function ImagesTable() {
     await load()
   }
 
-  async function prune() {
-    const { data, error: err } = await api.POST("/api/containers/images/prune")
+  async function prune(all: boolean) {
+    const { data, error: err } = await api.POST(
+      "/api/containers/images/prune",
+      { params: { query: { all } } }
+    )
     if (data) {
       toast.add({
         type: "success",
@@ -91,10 +94,11 @@ export function ImagesTable() {
     await load()
   }
 
-  // What "Remove untagged" would take.
-  const spare = (images ?? []).filter(
-    (i) => i.tags.length === 0 && i.containers.length === 0
-  )
+  // What "Remove all unused" and "Remove untagged" would take.
+  const unused = (images ?? []).filter((i) => i.containers.length === 0)
+  const spare = unused.filter((i) => i.tags.length === 0)
+  const sizeOf = (list: Image[]) =>
+    formatBytes(list.reduce((sum, i) => sum + i.size, 0))
 
   if (error && !images) return <p className="p-4 text-destructive">{error}</p>
   if (!images) return <Skeleton className="h-24 w-full" />
@@ -123,14 +127,32 @@ export function ImagesTable() {
               title: t("images.pruneTitle"),
               description: t("images.pruneDescription", {
                 count: spare.length,
-                size: formatBytes(spare.reduce((sum, i) => sum + i.size, 0)),
+                size: sizeOf(spare),
               }),
               action: t("images.prune"),
-              run: () => void prune(),
+              run: () => void prune(false),
             })
           }
         >
           {t("images.prune")}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={unused.length === 0}
+          onClick={() =>
+            setAsk({
+              title: t("images.pruneAllTitle"),
+              description: t("images.pruneAllDescription", {
+                count: unused.length,
+                size: sizeOf(unused),
+              }),
+              action: t("images.pruneAll"),
+              run: () => void prune(true),
+            })
+          }
+        >
+          {t("images.pruneAll")}
         </Button>
       </form>
       <div className="overflow-hidden rounded-lg border">

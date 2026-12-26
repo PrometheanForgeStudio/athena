@@ -222,11 +222,16 @@ def remove_image(engine: Engine, image_id: str) -> str:
     return ", ".join(image.tags) or image.id
 
 
-def prune_images(engine: Engine) -> ImagePruneOut:
-    """Remove untagged images that no container uses."""
-    reply = engine.request("POST", "/images/prune") or {}
-    deleted = reply.get("ImagesDeleted") or []
-    return ImagePruneOut(
-        removed=sum(1 for d in deleted if d.get("Deleted")),
-        reclaimed=reply.get("SpaceReclaimed") or 0,
-    )
+def prune_images(engine: Engine, tagged: bool = False) -> ImagePruneOut:
+    """Remove images that no container uses: the untagged ones, or with `tagged` all."""
+    if not tagged:
+        reply = engine.request("POST", "/images/prune") or {}
+        deleted = reply.get("ImagesDeleted") or []
+        removed = sum(1 for d in deleted if d.get("Deleted"))
+    else:
+        # The reply lists every layer and name, so the images are counted around it.
+        before = len(engine.request("GET", "/images/json") or [])
+        every = quote('{"dangling":["false"]}', safe="")
+        reply = engine.request("POST", f"/images/prune?filters={every}") or {}
+        removed = max(before - len(engine.request("GET", "/images/json") or []), 0)
+    return ImagePruneOut(removed=removed, reclaimed=reply.get("SpaceReclaimed") or 0)
