@@ -133,6 +133,8 @@ function NoRclone({ detail }: { detail?: string | null }) {
         job={job}
         onClose={() => setJob(null)}
         onFinished={() => void refresh()}
+        // Closed early, nothing would re-detect rclone once it's installed.
+        keepOpen
       />
     </Card>
   )
