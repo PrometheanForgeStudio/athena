@@ -43,7 +43,7 @@ jobs:
           # Each job also reruns when this workflow changes.
           match() { echo "$files" | grep -qE "$1" && echo true || echo false; }
           {
-            echo "install=$(match '^(scripts/install\.(sh|ps1)|scripts/tests/install-path\.sh|\.github/workflows/ci\.yml)$')"
+            echo "install=$(match '^(scripts/install\.(sh|ps1)|scripts/tests/install-(path|ownership)\.sh|\.github/workflows/ci\.yml)$')"
             echo "web=$(match '^(apps/web/|apps/server/|packages/|package\.json|pnpm-|\.github/workflows/ci\.yml)')"
             echo "server=$(match '^(apps/server/|catalog/|\.github/workflows/ci\.yml)')"
           } >> "$GITHUB_OUTPUT"
@@ -114,6 +114,8 @@ jobs:
           bash scripts/install.sh --dry-run --uninstall --purge
           # macOS PATH setup in the shell profile (Homebrew and athena), add and remove.
           bash scripts/tests/install-path.sh
+          # Linux: the installer keeps /opt/athena root's (needs root to change owners).
+          if [ "$RUNNER_OS" = Linux ]; then sudo bash scripts/tests/install-ownership.sh; fi
           # With only pre-releases, `releases/latest` is 404: the newest pre-release is used.
           fake="$RUNNER_TEMP/releases" && mkdir -p "$fake" && printf '[\n  {\n    "tag_name": "v0.1.0-rc.3"\n  }\n]\n' > "$fake/releases"
           (cd "$fake" && python3 -m http.server 8431 --bind 127.0.0.1 >/dev/null 2>&1 &) && sleep 2

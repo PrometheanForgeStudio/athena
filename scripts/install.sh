@@ -13,7 +13,8 @@
 #   4. Installs the Athena server from the GitHub release with `uv tool install`.
 #   5. macOS: puts Homebrew and the `athena` command on PATH in your shell profile
 #      (Linux installs `athena` to /usr/local/bin, which is already on PATH).
-#   6. Registers Athena as a service: systemd on Linux (as root), launchd on macOS (as you).
+#   6. Registers Athena as a service: systemd on Linux (as you), launchd on macOS (as you).
+#      On Linux the code in /opt/athena belongs to root; only /var/lib/athena is yours.
 #
 # Windows: use install.ps1 instead.
 
@@ -143,7 +144,7 @@ PATH_MARK="# Added by the Athena installer"
 # shellcheck disable=SC2016
 ATHENA_PATH_LINE='export PATH="$HOME/.local/bin:$PATH"'
 
-# Linux runs Athena as a root service; macOS runs it as the logged-in user.
+# Linux runs Athena as a system service for the installing user; macOS as a launch agent.
 # On Linux the install writes to /opt/athena, /var/lib/athena and /usr/local/bin
 # and manages the systemd service, so it needs root. Rather than making the user
 # run the whole script as root, elevate here: re-exec the script with sudo when
@@ -162,7 +163,8 @@ check_privileges() {
     return
   fi
   # Linux: the script runs as the invoking user; privileged steps self-elevate
-  # with sudo. The service and data end up owned by that user (never root).
+  # with sudo. The service runs as that user and owns the data; the code in
+  # /opt/athena stays root's, because `sudo athena update` runs it as root.
   if [ "$(id -u)" -eq 0 ]; then
     # Already root (e.g. sudo bash install.sh): prefer the original user.
     if [ -n "${SUDO_USER:-}" ]; then
@@ -171,6 +173,10 @@ check_privileges() {
       INSTALLING_USER="$(id -un)"
     fi
     SUDO=""
+    # `sudo` may keep the caller's HOME: root must not take curl or uv settings, or
+    # cached packages, from a folder that user can write.
+    export HOME=/root
+    unset XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME
     return
   fi
   INSTALLING_USER="$(id -un)"
@@ -369,7 +375,14 @@ remove_path_macos() {
 }
 
 install_uv() {
-  if has uv; then
+  # Linux runs uv as root, so only Athena's own root-owned copy will do: one found
+  # on PATH may belong to a user.
+  if [ "$OS" = linux ] && [ -x "$INSTALL_ROOT/bin/uv" ]; then
+    UV="$INSTALL_ROOT/bin/uv"
+    say "uv found: $UV"
+    return
+  fi
+  if [ "$OS" = darwin ] && has uv; then
     UV="$(command -v uv)"
     say "uv found: $("$UV" --version)"
     return
@@ -379,16 +392,45 @@ install_uv() {
   if [ "$DRY_RUN" -eq 1 ]; then
     printf '  [dry-run] curl -LsSf https://astral.sh/uv/install.sh | UV_INSTALL_DIR=%s UV_NO_MODIFY_PATH=1 sh\n' "$INSTALL_ROOT/bin"
   else
-    curl -LsSf https://astral.sh/uv/install.sh | ${SUDO:+sudo } env UV_INSTALL_DIR="$INSTALL_ROOT/bin" UV_NO_MODIFY_PATH=1 sh
+    curl -LsSf https://astral.sh/uv/install.sh | ${SUDO:+sudo } env ${SUDO:+HOME=/root} UV_INSTALL_DIR="$INSTALL_ROOT/bin" UV_NO_MODIFY_PATH=1 sh
   fi
   UV="$INSTALL_ROOT/bin/uv"
 }
 
-# Keeps Athena's Python, tools and entry point in Athena-owned directories.
+# Keeps Athena's Python, tools and entry point in Athena-owned directories. The
+# settings are passed with `env`, because sudo drops exported variables.
 uv_env() {
-  export UV_TOOL_DIR="$INSTALL_ROOT/tools"
-  export UV_TOOL_BIN_DIR="$BIN_DIR"
-  export UV_PYTHON_INSTALL_DIR="$INSTALL_ROOT/python"
+  UV_VARS=(
+    "UV_TOOL_DIR=$INSTALL_ROOT/tools"
+    "UV_TOOL_BIN_DIR=$BIN_DIR"
+    "UV_PYTHON_INSTALL_DIR=$INSTALL_ROOT/python"
+  )
+  if [ "$OS" = linux ]; then
+    # A system or user Python could belong to someone else; the service user can't
+    # write the code folder, so Python can't compile it later.
+    UV_VARS+=(HOME=/root UV_PYTHON_PREFERENCE=only-managed UV_COMPILE_BYTECODE=1)
+  fi
+}
+
+# True when someone other than root can change the Linux code folder.
+code_dir_untrusted() {
+  [ -e "$INSTALL_ROOT" ] || return 1
+  [ -n "$(${SUDO:+$SUDO} find "$INSTALL_ROOT" \( ! -user root -o ! -type l \( -perm -g+w -o -perm -o+w \) \) -print)" ]
+}
+
+# Such a folder is replaced, not just re-owned: start from an empty one.
+reset_untrusted_code() {
+  [ "$OS" = linux ] && code_dir_untrusted || return 0
+  warn "$INSTALL_ROOT can be changed by a user other than root; replacing it with a fresh copy"
+  # Moved aside first: /opt is root's, so nobody can add files while it is deleted.
+  run mv "$INSTALL_ROOT" "$INSTALL_ROOT.old.$$"
+  run rm -rf "$INSTALL_ROOT.old.$$"
+}
+
+# Root owns the code; everyone else may only read and run it.
+lock_code_dir() {
+  run chown -R root:root "$INSTALL_ROOT"
+  run chmod -R u=rwX,go=rX "$INSTALL_ROOT"
 }
 
 # Prints the SHA-256 of a file.
@@ -438,11 +480,7 @@ install_athena() {
   tmp=""
   say "Installing Athena $VERSION"
   uv_env
-  run mkdir -p "$BIN_DIR" "$DATA_DIR"
-  if [ "$OS" = linux ]; then
-    run chown -R "$INSTALLING_USER:$INSTALLING_USER" "$DATA_DIR" "$INSTALL_ROOT" 2>/dev/null || true
-    run chmod 0755 "$DATA_DIR"
-  fi
+  if [ "$OS" = linux ]; then umask 022; fi
   if [ -z "$source" ]; then
     # A release wheel is downloaded and checked against the release's SHA256SUMS first.
     # A --wheel path or URL is the caller's own build and is installed as given.
@@ -460,13 +498,16 @@ install_athena() {
       http://*|https://*) source="athena-server @ $source" ;;
     esac
   fi
-  if [ "$DRY_RUN" -eq 1 ]; then
-    run "$UV" tool install --force --python 3.13 "$source"
-  elif [ -n "${SUDO:-}" ]; then
-    sudo env UV_TOOL_DIR="$UV_TOOL_DIR" UV_TOOL_BIN_DIR="$UV_TOOL_BIN_DIR" UV_PYTHON_INSTALL_DIR="$UV_PYTHON_INSTALL_DIR" "$UV" tool install --force --python 3.13 "$source"
-  else
-    "$UV" tool install --force --python 3.13 "$source"
+  # Only now, with the wheel in hand: a failed download leaves the old install alone.
+  reset_untrusted_code
+  install_uv
+  run mkdir -p "$BIN_DIR" "$DATA_DIR"
+  if [ "$OS" = linux ]; then
+    run chown -R "$INSTALLING_USER:$INSTALLING_USER" "$DATA_DIR"
+    run chmod 0755 "$DATA_DIR"
   fi
+  run env "${UV_VARS[@]}" "$UV" tool install --force --python 3.13 "$source"
+  if [ "$OS" = linux ]; then lock_code_dir; fi
   say "Registering the Athena service"
   if [ "$OS" = linux ]; then
     run "$BIN_DIR/athena" service install --data-dir "$DATA_DIR" --user "$INSTALLING_USER"
@@ -478,12 +519,20 @@ install_athena() {
 uninstall_athena() {
   say "Uninstalling Athena"
   uv_env
-  if [ -x "$BIN_DIR/athena" ] || [ "$DRY_RUN" -eq 1 ]; then
-    run "$BIN_DIR/athena" service uninstall || true
-  fi
-  if has uv || [ -x "$INSTALL_ROOT/bin/uv" ]; then
-    UV="$(command -v uv || echo "$INSTALL_ROOT/bin/uv")"
-    run "$UV" tool uninstall athena-server || true
+  if [ "$OS" = linux ] && code_dir_untrusted; then
+    # Nothing a user could have changed is run as root: remove the service by hand.
+    run systemctl disable --now athena || true
+    run rm -f /etc/systemd/system/athena.service "$BIN_DIR/athena"
+    run systemctl daemon-reload || true
+  else
+    if [ -x "$BIN_DIR/athena" ] || [ "$DRY_RUN" -eq 1 ]; then
+      run "$BIN_DIR/athena" service uninstall || true
+    fi
+    UV="$INSTALL_ROOT/bin/uv"
+    if [ "$OS" = darwin ] && has uv; then UV="$(command -v uv)"; fi
+    if [ -x "$UV" ]; then
+      run env "${UV_VARS[@]}" "$UV" tool uninstall athena-server || true
+    fi
   fi
   run rm -rf "$INSTALL_ROOT"
   if [ "$OS" = darwin ]; then remove_path_macos; fi
@@ -527,7 +576,6 @@ main() {
   if [ "$NO_RUNTIME" -eq 0 ]; then
     if [ "$OS" = linux ]; then install_runtime_linux; else install_runtime_macos; fi
   fi
-  install_uv
   install_athena
   if [ "$OS" = darwin ]; then setup_path_macos; fi
   print_done
