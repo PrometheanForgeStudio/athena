@@ -32,6 +32,7 @@ import { canCreateShare } from "@/components/files/elevation"
 import { NfsShareForm } from "@/components/files/nfs-share-form"
 import { ShareCapabilityNotice } from "@/components/files/share-capability-notice"
 import { SmbShareForm } from "@/components/files/smb-share-form"
+import { FileSharingNotice } from "@/components/files/smb-users"
 
 type Target = {
   location: number
@@ -211,6 +212,7 @@ function LocationShares({
             />
           ))}
           <ShareCapabilityNotice capability={smb} kind="SMB" />
+          <FileSharingNotice />
           {canCreateShare(smb) ? (
             <SmbShareForm
               id="explorer-smb-share"
@@ -218,7 +220,7 @@ function LocationShares({
               fixedLocation={locationId}
               folder={folder}
               defaultName={name}
-              onCreated={() => void load()}
+              onSaved={() => void load()}
               actions={actions("explorer-smb-share")}
             />
           ) : null}
@@ -238,7 +240,7 @@ function LocationShares({
               locations={null}
               fixedLocation={locationId}
               folder={folder}
-              onCreated={() => void load()}
+              onSaved={() => void load()}
               actions={actions("explorer-nfs-share")}
             />
           ) : null}

@@ -254,6 +254,34 @@ def _apply(
     netshare.swap_config(path, flavor.render(old, shares), reload or flavor.reload)
 
 
+def update_share(
+    db: Session,
+    share_id: int,
+    clients: list[str],
+    *,
+    read_only: bool,
+    flavor: Flavor = LINUX,
+    exports: Path | None = None,
+    reload: Callable[[], None] | None = None,
+) -> NfsShareEntry:
+    """Change who may mount a share and whether they can write. The folder stays the same."""
+    share = db.get(NfsShare, share_id)
+    if share is None:
+        raise NotFound("No such NFS share")
+    allowed = ",".join(clean_clients(clients))
+    rest = [s for s in db.exec(select(NfsShare)).all() if s.id != share_id]
+    new = NfsShare(
+        location_id=share.location_id, path=share.path, clients=allowed, read_only=read_only
+    )
+    _apply(flavor, exports, reload, [*rest, new])
+    share.clients = allowed
+    share.read_only = read_only
+    db.add(share)
+    db.commit()
+    db.refresh(share)
+    return _entry(db, share)
+
+
 def remove_share(
     db: Session,
     share_id: int,

@@ -158,18 +158,33 @@ def uac_argv(argv: list[str], env: dict[str, str] | None, error_file: str) -> li
     return [*argv[:-2], "-EncodedCommand", _powershell_encoded(outer)]
 
 
-def run_command(argv: list[str], action: str, env: dict[str, str] | None = None) -> None:
+_STDIN_MARK = "athena-stdin-starts"
+# Drops everything up to the mark, then hands the rest of stdin to the command. sudo only
+# reads the password line when it asks for one, so the command can't rely on it being gone.
+_AFTER_MARK = 'while IFS= read -r l; do [ "$l" = "$0" ] && break; done; exec "$@"'
+
+
+def run_command(
+    argv: list[str],
+    action: str,
+    env: dict[str, str] | None = None,
+    input_text: str | None = None,
+) -> None:
     """Run a host command; raise `ShareReloadFailed` ("Couldn't <action>: <why>") if it fails.
 
     Inside `elevated(...)` the command runs with root or administrator rights, and a refusal
-    raises `ElevationDenied`."""
+    raises `ElevationDenied`. `input_text` goes to the command's stdin (not on Windows) and is
+    hidden from error messages."""
     elevation = _elevation.get()
-    stdin: str | None = None
+    stdin = input_text
     timeout = 20
     error_file: Path | None = None
     if elevation is not None and elevation.kind == "sudo":
-        argv = ["sudo", "-S", "-k", "-p", "", *argv]
         stdin = elevation.password + "\n"
+        if input_text is not None:
+            argv = ["sh", "-c", _AFTER_MARK, _STDIN_MARK, *argv]
+            stdin += f"{_STDIN_MARK}\n{input_text}"
+        argv = ["sudo", "-S", "-k", "-p", "", *argv]
         # sudo's refusals are recognised by their English text.
         env = {**(env or {}), "LC_ALL": "C.UTF-8"}
     elif elevation is not None and elevation.kind == "uac":
@@ -206,6 +221,8 @@ def run_command(argv: list[str], action: str, env: dict[str, str] | None = None)
             output = output.replace(elevation.password, "***") if elevation.password else output
         elif elevation is not None and elevation.kind == "uac" and not written:
             raise ElevationDenied("Windows didn't approve the administrator prompt")
+        for secret in (input_text or "").split():
+            output = output.replace(secret, "***")
         lines = (written or output).splitlines()
         reason = lines[-1] if lines else f"exit code {result.returncode}"
         raise ShareReloadFailed(f"Couldn't {action}: {reason}")

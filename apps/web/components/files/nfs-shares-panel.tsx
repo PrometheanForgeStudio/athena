@@ -2,14 +2,9 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { PlusIcon, Share2Icon, Trash2Icon } from "lucide-react"
+import { PencilIcon, PlusIcon, Share2Icon, Trash2Icon } from "lucide-react"
 
 import { api, errorMessage, type Schemas } from "@workspace/api-client"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@workspace/ui/components/alert"
 import { Button } from "@workspace/ui/components/button"
 import {
   Dialog,
@@ -26,26 +21,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@workspace/ui/components/empty"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@workspace/ui/components/field"
-import { Input } from "@workspace/ui/components/input"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@workspace/ui/components/select"
 import { Separator } from "@workspace/ui/components/separator"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { Spinner } from "@workspace/ui/components/spinner"
-import { Switch } from "@workspace/ui/components/switch"
 import {
   Table,
   TableBody,
@@ -63,20 +41,15 @@ import {
 import { useHostPassword } from "@/components/host-password-provider"
 import {
   canCreateShare,
-  ElevationHint,
   passwordFor,
   hostPasswordHeader,
 } from "@/components/files/elevation"
+import { NfsShareForm } from "@/components/files/nfs-share-form"
 import { RemoveShareDialog } from "@/components/files/remove-share-dialog"
 import { ShareCapabilityNotice } from "@/components/files/share-capability-notice"
 
 type NfsShare = Schemas["NfsShareOut"]
 type Location = Schemas["LocationOut"]
-
-/** Split what the admin typed ("10.0.0.0/24, nas.local") into a client list. */
-function parseClients(text: string): string[] {
-  return text.split(/[\s,]+/).filter(Boolean)
-}
 
 /** The NFS tab of /files/network: list the exports Athena made and create new ones. */
 export function NfsSharesPanel() {
@@ -84,20 +57,10 @@ export function NfsSharesPanel() {
   const capability = useCapability("shares.nfs")
   const [shares, setShares] = React.useState<NfsShare[] | null>(null)
   const [locations, setLocations] = React.useState<Location[] | null>(null)
-  const [dialogOpen, setDialogOpen] = React.useState(false)
-  const [pending, setPending] = React.useState(false)
-
-  const [locationId, setLocationId] = React.useState<number | null>(null)
-  const [clients, setClients] = React.useState("")
-  const [readOnly, setReadOnly] = React.useState(false)
+  // `"new"` creates a share, a share edits it, null closes the dialog.
+  const [editing, setEditing] = React.useState<NfsShare | "new" | null>(null)
   const { ask, remember, forget } = useHostPassword()
   const [removeId, setRemoveId] = React.useState<number | null>(null)
-  const [formError, setFormError] = React.useState<string | null>(null)
-
-  const locationItems = React.useMemo(
-    () => (locations ?? []).map((loc) => ({ value: loc.id, label: loc.name })),
-    [locations]
-  )
 
   const load = React.useCallback(async () => {
     const { data } = await api.GET("/api/shares/nfs")
@@ -108,53 +71,6 @@ export function NfsSharesPanel() {
   React.useEffect(() => {
     void load()
   }, [load])
-
-  async function createShare(event: React.FormEvent) {
-    event.preventDefault()
-    setFormError(null)
-    if (locationId === null) {
-      setFormError(t("network.pickFolder"))
-      return
-    }
-    const list = parseClients(clients)
-    if (list.length === 0) {
-      setFormError(t("network.nfs.clientsRequired"))
-      return
-    }
-    if (
-      list.some((c) => /\/0$/.test(c)) &&
-      !window.confirm(t("network.nfs.confirmEverywhere"))
-    )
-      return
-    const password = await passwordFor(capability, ask, t("smb.createShare"))
-    if (password === undefined) return
-    setPending(true)
-    const { data, error: err } = await api.POST("/api/shares/nfs", {
-      body: {
-        location: locationId,
-        folder: "",
-        clients: list,
-        read_only: readOnly,
-      },
-      params: { header: hostPasswordHeader(capability, password) },
-    })
-    setPending(false)
-    if (!data) {
-      forget()
-      setFormError(errorMessage(err))
-      return
-    }
-    if (password) remember(password)
-    setDialogOpen(false)
-    setClients("")
-    setReadOnly(false)
-    await load()
-    toast.add({
-      type: "success",
-      title: t("network.nfs.created"),
-      description: `${serverHost()}:${data.path}`,
-    })
-  }
 
   async function removeShare(): Promise<string | null> {
     if (removeId === null) return null
@@ -188,10 +104,7 @@ export function NfsSharesPanel() {
       <ShareCapabilityNotice capability={capability} kind="NFS" />
 
       <div className="flex items-center justify-between">
-        <Button
-          onClick={() => setDialogOpen(true)}
-          disabled={pending || !ready}
-        >
+        <Button onClick={() => setEditing("new")} disabled={!ready}>
           <PlusIcon className="mr-2 size-4 shrink-0" />
           {t("smb.createShare")}
         </Button>
@@ -250,17 +163,28 @@ export function NfsSharesPanel() {
                     {share.read_only ? t("smb.yes") : t("smb.no")}
                   </TableCell>
                   <TableCell>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      aria-label={t("network.nfs.removeShare", {
-                        name: share.location_name,
-                      })}
-                      onClick={() => setRemoveId(share.id)}
-                      disabled={pending}
-                    >
-                      <Trash2Icon className="size-4" />
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        aria-label={t("network.nfs.editShareNamed", {
+                          name: share.location_name,
+                        })}
+                        onClick={() => setEditing(share)}
+                      >
+                        <PencilIcon className="size-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        aria-label={t("network.nfs.removeShare", {
+                          name: share.location_name,
+                        })}
+                        onClick={() => setRemoveId(share.id)}
+                      >
+                        <Trash2Icon className="size-4" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -269,11 +193,16 @@ export function NfsSharesPanel() {
         </div>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(o) => !o && setEditing(null)}
+      >
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="truncate">
-              {t("network.nfs.dialogTitle")}
+              {editing === "new" || editing === null
+                ? t("network.nfs.dialogTitle")
+                : t("network.nfs.editTitle")}
             </DialogTitle>
             <DialogDescription>
               {t("network.nfs.dialogDescription")}
@@ -282,83 +211,33 @@ export function NfsSharesPanel() {
 
           <Separator />
 
-          <form id="new-nfs-share" onSubmit={createShare}>
-            <FieldGroup>
-              <Alert>
-                <AlertTitle>{t("network.nfs.noPasswordsTitle")}</AlertTitle>
-                <AlertDescription>
-                  {t("network.nfs.noPasswordsDescription")}
-                </AlertDescription>
-              </Alert>
-              <Field>
-                <FieldLabel htmlFor="nfs-share-location">
-                  {t("smb.folderToShare")}
-                </FieldLabel>
-                <Select
-                  items={locationItems}
-                  value={locationId}
-                  onValueChange={(v) => v !== null && setLocationId(v)}
-                  disabled={pending || locations === null}
-                >
-                  <SelectTrigger id="nfs-share-location" className="w-full">
-                    <SelectValue placeholder={t("smb.selectLocation")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {locationItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="nfs-share-clients">
-                  {t("network.nfs.whoMayMount")}
-                </FieldLabel>
-                <FieldDescription>
-                  {t("network.nfs.clientsHint")}
-                </FieldDescription>
-                <Input
-                  id="nfs-share-clients"
-                  value={clients}
-                  onChange={(e) => setClients(e.target.value)}
-                  placeholder="192.168.1.0/24"
-                  disabled={pending}
-                />
-                {formError ? <FieldError>{formError}</FieldError> : null}
-              </Field>
-              <Field orientation="horizontal">
-                <Switch
-                  id="nfs-share-read-only"
-                  checked={readOnly}
-                  onCheckedChange={setReadOnly}
-                  disabled={pending}
-                />
-                <FieldLabel htmlFor="nfs-share-read-only">
-                  {t("smb.readOnly")}
-                </FieldLabel>
-              </Field>
-              <ElevationHint capability={capability} />
-            </FieldGroup>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDialogOpen(false)}
-                disabled={pending}
-              >
-                {t("smb.cancel")}
-              </Button>
-              <Button type="submit" form="new-nfs-share" disabled={pending}>
-                {pending ? <Spinner /> : null}
-                {t("smb.createShare")}
-              </Button>
-            </DialogFooter>
-          </form>
+          {editing !== null ? (
+            <NfsShareForm
+              id="nfs-share"
+              locations={locations}
+              share={editing === "new" ? undefined : editing}
+              onSaved={() => {
+                setEditing(null)
+                void load()
+              }}
+              actions={({ pending }) => (
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditing(null)}
+                    disabled={pending}
+                  >
+                    {t("smb.cancel")}
+                  </Button>
+                  <Button type="submit" disabled={pending}>
+                    {pending ? <Spinner /> : null}
+                    {editing === "new" ? t("smb.createShare") : t("smb.save")}
+                  </Button>
+                </DialogFooter>
+              )}
+            />
+          ) : null}
         </DialogContent>
       </Dialog>
       <RemoveShareDialog

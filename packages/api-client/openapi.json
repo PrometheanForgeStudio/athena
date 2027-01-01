@@ -6490,6 +6490,296 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": [
+          "smb shares"
+        ],
+        "summary": "Update Smb Share",
+        "description": "Change a share's name, access and users without removing it.",
+        "operationId": "updateSmbShare",
+        "parameters": [
+          {
+            "name": "share_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Share Id"
+            }
+          },
+          {
+            "name": "X-Host-Password",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
+              "title": "X-Host-Password"
+            },
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmbShareEdit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmbShareOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares/smb/host": {
+      "get": {
+        "tags": [
+          "smb shares"
+        ],
+        "summary": "Get Smb Host",
+        "description": "What the SMB page needs to know about this computer.",
+        "operationId": "getSmbHost",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmbHostOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares/smb/users": {
+      "get": {
+        "tags": [
+          "smb shares"
+        ],
+        "summary": "List Smb Users",
+        "operationId": "listSmbUsers",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SmbUserOut"
+                  },
+                  "title": "Response Listsmbusers"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "smb shares"
+        ],
+        "summary": "Create Smb User",
+        "description": "Add a Samba user, creating a computer account with no login if the name is new.",
+        "operationId": "createSmbUser",
+        "parameters": [
+          {
+            "name": "X-Host-Password",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
+              "title": "X-Host-Password"
+            },
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmbUserIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmbUserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares/smb/users/{username}": {
+      "put": {
+        "tags": [
+          "smb shares"
+        ],
+        "summary": "Set Smb User Password",
+        "operationId": "setSmbUserPassword",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Username"
+            }
+          },
+          {
+            "name": "X-Host-Password",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
+              "title": "X-Host-Password"
+            },
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmbPasswordIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "smb shares"
+        ],
+        "summary": "Remove Smb User",
+        "operationId": "removeSmbUser",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Username"
+            }
+          },
+          {
+            "name": "X-Host-Password",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
+              "title": "X-Host-Password"
+            },
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/shares/nfs": {
@@ -6618,6 +6908,75 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "nfs shares"
+        ],
+        "summary": "Update Nfs Share",
+        "description": "Change a share's clients and access without removing it.",
+        "operationId": "updateNfsShare",
+        "parameters": [
+          {
+            "name": "share_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Share Id"
+            }
+          },
+          {
+            "name": "X-Host-Password",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
+              "title": "X-Host-Password"
+            },
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NfsShareEdit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NfsShareOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -15899,6 +16258,29 @@
         ],
         "title": "NewUser"
       },
+      "NfsShareEdit": {
+        "properties": {
+          "clients": {
+            "items": {
+              "type": "string",
+              "maxLength": 260
+            },
+            "type": "array",
+            "maxItems": 32,
+            "title": "Clients"
+          },
+          "read_only": {
+            "type": "boolean",
+            "title": "Read Only",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "clients"
+        ],
+        "title": "NfsShareEdit"
+      },
       "NfsShareIn": {
         "properties": {
           "location": {
@@ -18306,6 +18688,72 @@
         ],
         "title": "ShareUpdate"
       },
+      "SmbHostOut": {
+        "properties": {
+          "manages_users": {
+            "type": "boolean",
+            "title": "Manages Users"
+          },
+          "file_sharing_off": {
+            "type": "boolean",
+            "title": "File Sharing Off"
+          }
+        },
+        "type": "object",
+        "required": [
+          "manages_users",
+          "file_sharing_off"
+        ],
+        "title": "SmbHostOut"
+      },
+      "SmbPasswordIn": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 127,
+            "minLength": 8,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "SmbPasswordIn"
+      },
+      "SmbShareEdit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$",
+            "title": "Name"
+          },
+          "read_only": {
+            "type": "boolean",
+            "title": "Read Only",
+            "default": false
+          },
+          "guest_ok": {
+            "type": "boolean",
+            "title": "Guest Ok",
+            "default": false
+          },
+          "users": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Users",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "SmbShareEdit"
+      },
       "SmbShareIn": {
         "properties": {
           "location": {
@@ -18331,6 +18779,15 @@
             "type": "boolean",
             "title": "Guest Ok",
             "default": false
+          },
+          "users": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Users",
+            "default": []
           }
         },
         "type": "object",
@@ -18374,6 +18831,13 @@
             "type": "boolean",
             "title": "Guest Ok"
           },
+          "users": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Users"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -18390,9 +18854,49 @@
           "folder",
           "read_only",
           "guest_ok",
+          "users",
           "created_at"
         ],
         "title": "SmbShareOut"
+      },
+      "SmbUserIn": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 127,
+            "minLength": 8,
+            "title": "Password"
+          },
+          "username": {
+            "type": "string",
+            "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+            "title": "Username"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password",
+          "username"
+        ],
+        "title": "SmbUserIn"
+      },
+      "SmbUserOut": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "created_account": {
+            "type": "boolean",
+            "title": "Created Account"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "created_account"
+        ],
+        "title": "SmbUserOut"
       },
       "SourceIn": {
         "properties": {

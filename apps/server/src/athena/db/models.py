@@ -189,6 +189,22 @@ class SmbShare(SQLModel, table=True):
     """The shared folder's absolute path on the host."""
     read_only: bool = Field(default=False)
     guest_ok: bool = Field(default=False)
+    users: str = Field(default="", max_length=1024)
+    """Samba users who may connect, comma separated; empty means any Samba user."""
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+
+
+class SmbUser(SQLModel, table=True):
+    """A Samba user Athena set up. The password lives only in Samba."""
+
+    __tablename__ = "smb_users"
+
+    id: int | None = Field(default=None, primary_key=True)
+    username: str = Field(unique=True, index=True, max_length=32)
+    created_account: bool = Field(default=False)
+    """Athena created the Linux account, so removing the user deletes it too."""
+    created_entry: bool = Field(default=True)
+    """The account had no Samba password before, so removing the user removes it."""
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
 
 

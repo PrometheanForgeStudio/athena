@@ -2565,13 +2565,76 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Update Smb Share
+         * @description Change a share's name, access and users without removing it.
+         */
+        put: operations["updateSmbShare"];
         post?: never;
         /**
          * Remove Smb Share
          * @description Remove an SMB share: drop its smb.conf section and the tracking row.
          */
         delete: operations["removeSmbShare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares/smb/host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Smb Host
+         * @description What the SMB page needs to know about this computer.
+         */
+        get: operations["getSmbHost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares/smb/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Smb Users */
+        get: operations["listSmbUsers"];
+        put?: never;
+        /**
+         * Create Smb User
+         * @description Add a Samba user, creating a computer account with no login if the name is new.
+         */
+        post: operations["createSmbUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares/smb/users/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Smb User Password */
+        put: operations["setSmbUserPassword"];
+        post?: never;
+        /** Remove Smb User */
+        delete: operations["removeSmbUser"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2609,7 +2672,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Update Nfs Share
+         * @description Change a share's clients and access without removing it.
+         */
+        put: operations["updateNfsShare"];
         post?: never;
         /**
          * Remove Nfs Share
@@ -5962,6 +6029,16 @@ export interface components {
              */
             is_admin: boolean;
         };
+        /** NfsShareEdit */
+        NfsShareEdit: {
+            /** Clients */
+            clients: string[];
+            /**
+             * Read Only
+             * @default false
+             */
+            read_only: boolean;
+        };
         /** NfsShareIn */
         NfsShareIn: {
             /** Location */
@@ -6881,6 +6958,38 @@ export interface components {
              */
             remove_password: boolean;
         };
+        /** SmbHostOut */
+        SmbHostOut: {
+            /** Manages Users */
+            manages_users: boolean;
+            /** File Sharing Off */
+            file_sharing_off: boolean;
+        };
+        /** SmbPasswordIn */
+        SmbPasswordIn: {
+            /** Password */
+            password: string;
+        };
+        /** SmbShareEdit */
+        SmbShareEdit: {
+            /** Name */
+            name: string;
+            /**
+             * Read Only
+             * @default false
+             */
+            read_only: boolean;
+            /**
+             * Guest Ok
+             * @default false
+             */
+            guest_ok: boolean;
+            /**
+             * Users
+             * @default []
+             */
+            users: string[];
+        };
         /** SmbShareIn */
         SmbShareIn: {
             /** Location */
@@ -6902,6 +7011,11 @@ export interface components {
              * @default false
              */
             guest_ok: boolean;
+            /**
+             * Users
+             * @default []
+             */
+            users: string[];
         };
         /** SmbShareOut */
         SmbShareOut: {
@@ -6921,11 +7035,27 @@ export interface components {
             read_only: boolean;
             /** Guest Ok */
             guest_ok: boolean;
+            /** Users */
+            users: string[];
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+        };
+        /** SmbUserIn */
+        SmbUserIn: {
+            /** Password */
+            password: string;
+            /** Username */
+            username: string;
+        };
+        /** SmbUserOut */
+        SmbUserOut: {
+            /** Username */
+            username: string;
+            /** Created Account */
+            created_account: boolean;
         };
         /** SourceIn */
         SourceIn: {
@@ -12291,6 +12421,44 @@ export interface operations {
             };
         };
     };
+    updateSmbShare: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
+                "X-Host-Password"?: string | null;
+            };
+            path: {
+                share_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmbShareEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmbShareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     removeSmbShare: {
         parameters: {
             query?: never;
@@ -12300,6 +12468,150 @@ export interface operations {
             };
             path: {
                 share_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSmbHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmbHostOut"];
+                };
+            };
+        };
+    };
+    listSmbUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmbUserOut"][];
+                };
+            };
+        };
+    };
+    createSmbUser: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
+                "X-Host-Password"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmbUserIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmbUserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setSmbUserPassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
+                "X-Host-Password"?: string | null;
+            };
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmbPasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeSmbUser: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
+                "X-Host-Password"?: string | null;
+            };
+            path: {
+                username: string;
             };
             cookie?: never;
         };
@@ -12361,6 +12673,44 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NfsShareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateNfsShare: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
+                "X-Host-Password"?: string | null;
+            };
+            path: {
+                share_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NfsShareEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
