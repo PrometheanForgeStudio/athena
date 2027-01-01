@@ -179,6 +179,12 @@ jobs:
           for id in $EXPECT; do args+=(--expect "$id"); done
           uv run scripts/e2e/smoke.py --url http://localhost:80 --out e2e-out "${args[@]}"
 
+      # One script per feature area (scripts/e2e/test_*.py), signed in as the admin the
+      # smoke test made. Steps whose capability this runner lacks are skipped.
+      - name: Feature tests
+        shell: bash
+        run: uv run --with "$PLAYWRIGHT" scripts/e2e/run_features.py --url http://localhost:80 --out e2e-out/features
+
       # docs/specs/https.md: self-signed HTTPS on 8443 (CA-verified TLS, Secure cookie,
       # LAN redirect), still on after a service restart, and `athena https off` brings
       # plain HTTP back. Reinstalling the service is how each OS restarts it.

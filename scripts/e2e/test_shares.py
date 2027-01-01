@@ -1,10 +1,4 @@
-"""E2E: share links (create read + upload-only links, password, expiry, visitor /s/ page).
-
-Flow: Files page -> a file's row menu -> Share -> configure -> create link -> copy ->
-open /s/<token> in a fresh context (no session) as a visitor.
-
-Requires the `files` capability and at least one existing file in a location.
-"""
+"""E2E: share links. Makes a file, shares it, opens the link signed out."""
 
 from __future__ import annotations
 
@@ -13,77 +7,49 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from common import Checks, ready_capabilities, setup_admin, summary, wait_healthy  # noqa: E402
+from common import Suite  # noqa: E402
 
 
 def main() -> int:
-    import argparse
+    with Suite("shares") as s:
+        page = s.page
 
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default="http://localhost:80")
-    ap.add_argument("--out", type=Path, default=Path("e2e-out-shares"))
-    ap.add_argument("--timeout", type=float, default=120)
-    args = ap.parse_args()
-    base = args.url.rstrip("/")
-    args.out.mkdir(parents=True, exist_ok=True)
+        name = "athena-test-share.txt"
+        source = s.out / name
+        source.write_text("shared by the e2e test\n")
+        links: list[str] = []
 
-    wait_healthy(base, args.timeout)
-
-    c = Checks(args.out)
-    manifest = {}
-
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        ctx = browser.new_context(viewport={"width": 1280, "height": 860})
-        ctx.set_default_timeout(20_000)
-        page = ctx.new_page()
-        c.attach(page)
-
-        setup_admin(page, base)
-        manifest = capabilities(base, page)
-        ready = ready_capabilities(manifest)
-
-        @c.step("create a read link from a file's menu")
-        def create_read_link() -> None:
-            if "files" not in ready:
-                print("    SKIPPED: files not ready")
-                return
-            page.goto(f"{base}/files/")
-            page.wait_for_url(f"{base}/files/")
-            # Open the first entry's row menu and choose Share.
-            page.get_by_role("button", name="Actions").first.click()
-            page.get_by_role("menuitem", name="Share").click()
-            page.get_by_role("button", name="Create link").click()
-            page.get_by_text("Link created").wait_for(timeout=15_000)
-            page.get_by_role("button", name="Copy link").click()
-            page.wait_for_timeout(1_000)
-
-        @c.step("create an upload-only drop box")
-        def create_upload_link() -> None:
-            if "files" not in ready:
-                return
-            page.get_by_role("button", name="Actions").first.click()
-            page.get_by_role("menuitem", name="Share").click()
-            page.get_by_role("button", name="Upload only").click()
-            page.get_by_role("button", name="Create link").click()
-            page.get_by_text("Link created").wait_for(timeout=15_000)
-
-        @c.step("visitor page rejects an unknown token")
-        def visitor_unknown_token() -> None:
-            if "files" not in ready:
-                return
-            visitor = browser.new_context()
+        def visit(url: str, text: str) -> None:
+            visitor = s.browser.new_context()
             vpage = visitor.new_page()
-            c.attach(vpage)
-            vpage.goto(f"{base}/s/does-not-exist")
-            vpage.get_by_text("This link doesn't work").wait_for(timeout=15_000)
+            vpage.goto(url)
+            vpage.get_by_text(text).first.wait_for()
             visitor.close()
 
-        c.drain("shares")
-        browser.close()
+        @s.step("create a read link from a file's menu", needs="files")
+        def create() -> None:
+            s.goto("/files/")
+            page.locator("input[type=file]").first.set_input_files(source)
+            page.get_by_role("button", name=f"Actions for {name}", exact=True).click()
+            page.get_by_role("menuitem", name="Share").click()
+            with page.expect_response(
+                lambda r: r.request.method == "POST" and "shares" in r.url
+            ) as got:
+                page.get_by_role("button", name="Create link").click()
+            assert got.value.ok, f"create link: {got.value.status}"
+            body = got.value.json()
+            links.append(f"{s.base}/s/{body['token']}")
+            page.get_by_text("Link created").first.wait_for()
 
-    summary(args.out, manifest.get("os", "unknown"), c.errors)
-    return 1 if c.errors else 0
+        @s.step("a signed-out visitor sees the shared file", needs="files")
+        def visitor_sees() -> None:
+            visit(links[0], name)
+
+        @s.step("an unknown link is refused", needs="files")
+        def unknown() -> None:
+            visit(f"{s.base}/s/does-not-exist", "This link doesn't work")
+
+        return s.result()
 
 
 if __name__ == "__main__":

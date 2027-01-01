@@ -351,3 +351,4 @@ When you finish something, add one short bullet to the end of this file (what, t
 - Release candidates find updates: an rc Athena reads the release list (the notice, Update Athena and `athena update`), and the shown install command pins the version. Branch `fix/rc-update-notice`.
 - Cloud storage: admins install rclone from the page (pinned, checksum-verified, kept in Athena's data folder).
 - Files: several selected items download as one zip (short-lived token, local locations only) (#530).
+- E2E feature scripts (`scripts/e2e/test_*.py`) rewritten and run in E2E; code editor textboxes got their accessible name; Homebrew reads no longer auto-update.

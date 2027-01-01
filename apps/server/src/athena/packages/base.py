@@ -185,6 +185,8 @@ class PackageManager:
     id: ClassVar[str]
     label: ClassVar[str]
     env: ClassVar[dict[str, str]] = {}
+    read_env: ClassVar[dict[str, str]] = {}
+    """Added to `env` for reads only, never for jobs that change the host."""
     can_upgrade_one: ClassVar[bool] = True
     """False where only a full upgrade is safe (pacman)."""
     can_refresh: ClassVar[bool] = False
@@ -212,7 +214,7 @@ class PackageManager:
         self._run = run
 
     async def run(self, argv: list[str], what: str, ok_codes: tuple[int, ...] = (0,)) -> str:
-        result = await self._run(argv, self.env)
+        result = await self._run(argv, {**self.env, **self.read_env})
         if result.code not in ok_codes:
             raise PackageError(error_text(result, what))
         return result.stdout

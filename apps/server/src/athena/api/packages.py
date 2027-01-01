@@ -6,6 +6,7 @@ time, so two operations never fight over apt's or dnf's lock.
 """
 
 import asyncio
+import logging
 import time
 from typing import Annotated, Literal
 
@@ -33,6 +34,8 @@ from athena.packages.base import (
 from athena.platform.capabilities import Capability, Status
 from athena.platform.probe import Probe
 from athena.platform.store import CapabilityStore
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/packages", tags=["packages"])
 
@@ -142,6 +145,7 @@ async def _read(coro):
     try:
         return await coro
     except PackageError as exc:
+        log.warning("package read failed: %s", exc)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
 
 
