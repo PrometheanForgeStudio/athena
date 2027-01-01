@@ -167,6 +167,7 @@ def _openapi(args: argparse.Namespace) -> int:
 
 
 def _service(args: argparse.Namespace) -> int:
+    from athena.install_ownership import lock_code_dir
     from athena.service import ServiceSpec, build_install, build_status, build_uninstall, execute
     from athena.service.platforms import UnsupportedPlatformError
 
@@ -230,6 +231,8 @@ def _service(args: argparse.Namespace) -> int:
                 group=group,
                 supplementary_groups=supplementary if user else (),
             )
+            if not args.dry_run:
+                lock_code_dir()  # also repairs older installs during `sudo athena update`
             plan = build_install(spec)
             if args.port is not None and not _set_port(
                 Path(args.data_dir), args.port, args.dry_run
@@ -807,7 +810,9 @@ def _update(args: argparse.Namespace) -> int:
     """Update Athena to a release (docs/specs/self-update.md)."""
     from athena import self_update
     from athena.config import Settings
+    from athena.install_ownership import use_root_home
 
+    use_root_home()
     data_dir = Path(args.data_dir)
     opts = self_update.Options(
         data_dir=data_dir,

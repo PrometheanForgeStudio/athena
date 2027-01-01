@@ -93,13 +93,14 @@ def test_tool_env_refuses_another_tools_receipt(tmp_path: Path) -> None:
         self_update.tool_env(make_tool(tmp_path, "other-tool"))
 
 
-def test_find_uv_prefers_path_then_the_install_root(tmp_path: Path) -> None:
+def test_find_uv_prefers_the_install_root_then_path(tmp_path: Path) -> None:
     tools = tools_for(tmp_path)
     assert self_update.find_uv(tools, which=lambda n: "/usr/bin/uv") == "/usr/bin/uv"
     (tmp_path / "opt" / "bin").mkdir()
     exe = "uv.exe" if self_update.os.name == "nt" else "uv"
     (tmp_path / "opt" / "bin" / exe).write_text("")
-    assert self_update.find_uv(tools, which=lambda n: None) == str(tmp_path / "opt" / "bin" / exe)
+    own = str(tmp_path / "opt" / "bin" / exe)
+    assert self_update.find_uv(tools, which=lambda n: "/usr/bin/uv") == own
 
 
 def test_not_ready_says_why(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
