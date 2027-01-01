@@ -84,9 +84,9 @@ async def create_smb_share(
     password: HostPassword = None,
 ) -> SmbShareOut:
     """Share a location over SMB. On Linux this writes a section to
-    /etc/samba/smb.conf and reloads smbd; on other operating systems it's 501."""
+    /etc/samba/smb.conf and reloads smbd (with the host password unless Athena is root)."""
     cap = await require_share_capability(request, "shares.smb")
-    elevation = share_elevation(cap, password)
+    elevation = await share_elevation(request, db, user.user.username, cap, password)
     try:
         entry = await _run(
             with_elevation(
@@ -128,7 +128,7 @@ async def remove_smb_share(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such SMB share")
     location_id = share.location_id
     cap = await require_share_capability(request, "shares.smb")
-    elevation = share_elevation(cap, password)
+    elevation = await share_elevation(request, db, user.user.username, cap, password)
     try:
         await _run(
             with_elevation(

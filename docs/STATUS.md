@@ -8,8 +8,9 @@ Finished work is in `docs/HISTORY.md` (read it only when needed). When you finis
 
 ## In progress
 
+- Linux root actions through the host password (SMB, NFS, runtimes, tunnels): PR open. Not verified: Fedora, sudo-rs, real tunnels.
 - Cloudflare subdomains (`docs/specs/cloudflare-subdomains.md`): built and audited against a fake. Not verified: real account/tunnel, installed cloudflared service.
-- Tests (`docs/specs/test-coverage.md`): `main` not yet confirmed green; check full server run (one Ubuntu run crawled). Windows-container engines count as ready. Next: part 2 (permission matrix).
+- Tests (`docs/specs/test-coverage.md`): `main` not yet confirmed green; check full server run (one Ubuntu run crawled). Next: part 2 (permission matrix).
 - Container admin (`docs/specs/container-admin.md`): all 6 parts done. Not verified: Podman, Windows.
 - Caddy takes Athena's port (`athena/front.py`): tried on macOS with a real Caddy on a spare port. Not verified: port 80 itself, Linux (systemd capability), Windows, a running tunnel.
 - Caddy (#473) not verified: Linux, Windows, a real tunnel, WebSocket apps. Follow-up: translate `caddy` strings.
@@ -17,10 +18,10 @@ Finished work is in `docs/HISTORY.md` (read it only when needed). When you finis
 - Multi-user (`docs/specs/multi-user.md`): follow-up: user assistant.
 - Onboarding wizard: built; see HISTORY for what is unverified.
 - i18n (`docs/specs/i18n.md`): in one PR; native review (all but pt-BR machine-made), stable API error codes, hard-coded-text lint rule.
-- Network shares (#312 UI) + share-from-explorer (#317): built. Not verified: real sudo/UAC, real `rclone mount` + FUSE, real mounts. Sub-folder sharing built; browser-checked on a faked host.
+- Network shares (#312 UI) + share-from-explorer (#317): built. Not verified: real sudo/UAC, real `rclone mount` + FUSE, real mounts.
 - Self-update (`docs/specs/self-update.md`): all 4 parts done (part 4: backup first + interrupted banner). Not verified: Fedora, hand failure cases, real UI update (E2E smoke), real backup-then-update. Follow-up: CLI backup step and `--no-backup`.
 - Backup (`docs/specs/backup.md`): parts 1–5 done. Not run against real runtime/volumes.
-- HTTPS (`docs/specs/https.md`): all 4 parts done (#192, #196, #199, #203). Not verified: real Let's Encrypt/Cloudflare, trusting CA on real devices. Renewal/error live in memory only (restart forgets). Follow-up: own-certificate upload.
+- HTTPS (`docs/specs/https.md`): all 4 parts done (#192, #196, #199, #203). Not verified: real Let's Encrypt/Cloudflare, trusting CA on real devices. Renewal state is in memory only. Follow-up: own-certificate upload.
 - Agent orchestration (`docs/specs/agent-orchestration.md`): parts 1–3 done (#270, #272, #275). Next: acceptance trial with real issues.
 - Windows E2E flake: `GET /api/containers` sometimes 500s under the service (`WinError 6`, see gotchas/windows.md).
 - M7 D stage 2 follow-ups: nest delegate tool calls; warn on small Ollama context; phone waiting-question card below the plan bar.

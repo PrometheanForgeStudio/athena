@@ -214,6 +214,7 @@ def create_app(
     app.state.login_throttle = LoginThrottle()
     app.state.share_throttle = LoginThrottle(limit=10)
     app.state.host_password_throttle = LoginThrottle()
+    app.state.host_password_lock = asyncio.Lock()
     app.state.jobs = JobManager()
     app.state.zip_tickets = ZipTickets()
     app.state.app_jobs = {}

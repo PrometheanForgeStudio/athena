@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
+from athena.files import netshare
 from athena.tunnel import servicefiles, verify
 from athena.tunnel.base import TunnelConfig, TunnelProvider, TunnelStatus
 from athena.tunnel.process import TunnelProcess, find_binary
@@ -385,7 +386,7 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart={shlex.join(argv)}
+{servicefiles.unit_user_line()}ExecStart={shlex.join(argv)}
 Restart=on-failure
 RestartSec=5
 
@@ -393,16 +394,16 @@ RestartSec=5
 WantedBy=multi-user.target
 """
         if enabled:
-            _SYSTEMD_UNIT.write_text(service_content)
-            _run(["systemctl", "daemon-reload"])
-            _run(["systemctl", "enable", "cloudflared"])
-            _run(["systemctl", "restart", "cloudflared"])  # it may hold an old token
+            netshare.write_atomic(_SYSTEMD_UNIT, service_content)
+            netshare.systemctl("daemon-reload")
+            netshare.systemctl("enable", "cloudflared")
+            netshare.systemctl("restart", "cloudflared")  # it may hold an old token
             await job.log("Enabled cloudflared systemd service")
         else:
-            _run(["systemctl", "stop", "cloudflared"])
-            _run(["systemctl", "disable", "cloudflared"])
-            _SYSTEMD_UNIT.unlink(missing_ok=True)
-            _run(["systemctl", "daemon-reload"])
+            netshare.systemctl("stop", "cloudflared")
+            netshare.systemctl("disable", "cloudflared")
+            netshare.remove_file(_SYSTEMD_UNIT)
+            netshare.systemctl("daemon-reload")
             await job.log("Disabled cloudflared systemd service")
 
     async def _configure_launchd(self, job: Any, enabled: bool, argv: list[str]) -> None:

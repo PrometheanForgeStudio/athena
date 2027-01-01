@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from athena import cli
 from athena.service import ServiceSpec, build_install, build_uninstall, execute
 from athena.service.plan import MakeDir, Plan, RemoveFile, Run, WriteFile
 from athena.service.platforms import (
@@ -221,3 +222,34 @@ def test_stop_and_start_reject_other_platforms() -> None:
     for build in (build_stop, build_start):
         with pytest.raises(UnsupportedPlatformError):
             build("freebsd14")
+
+
+def test_systemd_unit_for_a_user_leaves_sudo_working() -> None:
+    """A bounding set would stop sudo, which SMB shares and system packages need."""
+    unit = systemd_unit(ServiceSpec(python=SPEC.python, data_dir=SPEC.data_dir, user="me"))
+    assert "User=me" in unit
+    assert "AmbientCapabilities=CAP_NET_BIND_SERVICE" in unit
+    assert "CapabilityBoundingSet" not in unit
+    assert "NoNewPrivileges" not in unit
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_the_docker_group_is_named_only_when_it_exists(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    exists: bool,
+) -> None:
+    """systemd refuses to start a unit naming a group that isn't there (status 216/GROUP)."""
+    monkeypatch.setattr(cli, "_group_exists", lambda name: exists)
+    specs: list[ServiceSpec] = []
+
+    def build(spec: ServiceSpec) -> Plan:
+        specs.append(spec)
+        return Plan("x")
+
+    monkeypatch.setattr("athena.service.build_install", build)
+    # Linux writes this record under /etc, even in a dry run.
+    monkeypatch.setattr("athena.host_user.write_host_user_record", lambda user: None)
+    argv = ["service", "install", "--dry-run", "--user", "me", "--group", "me"]
+    assert cli.main([*argv, "--data-dir", str(tmp_path)]) == 0
+    assert specs[0].supplementary_groups == (("docker",) if exists else ())

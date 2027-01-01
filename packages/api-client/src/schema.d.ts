@@ -2548,7 +2548,7 @@ export interface paths {
         /**
          * Create Smb Share
          * @description Share a location over SMB. On Linux this writes a section to
-         *     /etc/samba/smb.conf and reloads smbd; on other operating systems it's 501.
+         *     /etc/samba/smb.conf and reloads smbd (with the host password unless Athena is root).
          */
         post: operations["createSmbShare"];
         delete?: never;
@@ -6734,6 +6734,8 @@ export interface components {
         RuntimeInstallIn: {
             /** Id */
             id: string;
+            /** Password */
+            password?: string | null;
         };
         /** RuntimeOption */
         RuntimeOption: {
@@ -6756,6 +6758,11 @@ export interface components {
             /** Tag */
             tag?: string | null;
             /**
+             * Needs Password
+             * @default false
+             */
+            needs_password: boolean;
+            /**
              * Can Install
              * @default false
              */
@@ -6765,6 +6772,11 @@ export interface components {
              * @default []
              */
             manual: string[];
+        };
+        /** RuntimeStartIn */
+        RuntimeStartIn: {
+            /** Password */
+            password?: string | null;
         };
         /** SessionOut */
         SessionOut: {
@@ -7365,6 +7377,11 @@ export interface components {
             } | null;
             /** Capability Status */
             capability_status?: string | null;
+            /**
+             * Service Needs Password
+             * @default false
+             */
+            service_needs_password: boolean;
         };
         /** UnlockIn */
         UnlockIn: {
@@ -8143,7 +8160,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RuntimeStartIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {
@@ -8152,6 +8173,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -11071,10 +11101,11 @@ export interface operations {
     };
     removePackageSource: {
         parameters: {
-            query?: {
-                password?: string | null;
+            query?: never;
+            header?: {
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
+                "X-Host-Password"?: string | null;
             };
-            header?: never;
             path: {
                 manager: string;
                 name: string;
@@ -12228,7 +12259,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged. */
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
                 "X-Host-Password"?: string | null;
             };
             path?: never;
@@ -12264,7 +12295,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged. */
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
                 "X-Host-Password"?: string | null;
             };
             path: {
@@ -12316,7 +12347,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged. */
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
                 "X-Host-Password"?: string | null;
             };
             path?: never;
@@ -12352,7 +12383,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged. */
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
                 "X-Host-Password"?: string | null;
             };
             path: {
@@ -14254,7 +14285,10 @@ export interface operations {
             query: {
                 enabled: boolean;
             };
-            header?: never;
+            header?: {
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
+                "X-Host-Password"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

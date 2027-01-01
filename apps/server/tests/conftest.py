@@ -52,6 +52,12 @@ def make_app(
     return create_app(settings, capability_store=store)
 
 
+@pytest.fixture
+def sudo_ok(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Any host password passes the API's `sudo true` check, without running sudo."""
+    monkeypatch.setattr("athena.api.elevation.run_command", lambda argv, action, env=None: None)
+
+
 def signed_in(client: TestClient) -> TestClient:
     """Create the admin (first run) and send the CSRF header on every request."""
     res = client.post("/api/auth/setup", json=ADMIN)

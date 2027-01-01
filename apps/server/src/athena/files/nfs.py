@@ -1,7 +1,8 @@
 """NFS shares: export a file location over the network from the host's NFS server.
 
-Linux (Athena runs as root there): Athena owns `/etc/exports.d/athena.exports`, rewrites
-it from its own table after every change and runs `exportfs -ra`. macOS (Athena as root):
+Linux (as root, or through `sudo` with the admin's password): Athena owns
+`/etc/exports.d/athena.exports`, rewrites it from its own table after every change and runs
+`exportfs -ra`. macOS (Athena as root):
 Athena keeps a marked block in `/etc/exports` and runs `nfsd update`. Windows has no NFS
 server outside Windows Server and reports `shares.nfs` as unsupported.
 

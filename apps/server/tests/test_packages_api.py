@@ -66,6 +66,7 @@ def test_lists_only_managers_on_this_host(client_for, tmp_path: Path) -> None:
     assert managers["apt"]["detail"] == "apt 3.0.3 (arm64)"
 
 
+@pytest.mark.usefixtures("sudo_ok")
 def test_needs_privilege_apt_sudo_password(
     client_for, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -340,6 +341,7 @@ async def port_runner(argv, env):
     return CmdResult(127, "", "not found")
 
 
+@pytest.mark.usefixtures("sudo_ok")
 def test_password_manager_reads_freely_and_changes_need_the_password(
     client_for, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -409,6 +411,29 @@ def test_logo_works_for_a_manager_that_needs_privilege_and_fails_quietly(
     # which the browser logs as a console error.
     res = client.get("/api/packages/flatpak/logo")
     assert res.status_code == 204 and "offline" in res.headers["x-athena-reason"]
+
+
+@pytest.mark.usefixtures("sudo_ok")
+def test_sources_are_added_and_removed_through_sudo(
+    client_for, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both routes used to crash: `run_or_fail` has no `password` argument."""
+    from athena.api import packages as api
+
+    runs = []
+
+    async def fake_run(job, argv, what, env=None, stdin=None):
+        runs.append((argv, stdin))
+
+    monkeypatch.setattr(api, "run_or_fail", fake_run)
+    client = client_for(linux_store(root=False))
+    body = {"name": "corp", "url": "https://x.example/repo", "password": "hunter2"}
+    assert client.post("/api/packages/flatpak/sources", json=body).status_code == 202
+    assert client.delete("/api/packages/flatpak/sources/corp").status_code == 202
+    assert [argv[-2:] for argv, _ in runs] == [
+        ["corp", "https://x.example/repo"],
+        ["remote-delete", "corp"],
+    ]
 
 
 def test_only_managers_with_sources_say_so() -> None:

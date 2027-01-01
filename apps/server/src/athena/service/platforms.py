@@ -73,7 +73,8 @@ def systemd_unit(spec: ServiceSpec) -> str:
         lines.append(f"SupplementaryGroups={' '.join(spec.supplementary_groups)}")
     if spec.user:
         lines.append("AmbientCapabilities=CAP_NET_BIND_SERVICE")
-        lines.append("CapabilityBoundingSet=CAP_NET_BIND_SERVICE")
+        # No CapabilityBoundingSet: it would also bind sudo, which Athena uses (with the
+        # admin's password, per action) for SMB shares and system packages.
     lines += ["", "[Install]", "WantedBy=multi-user.target", ""]
     return "\n".join(lines)
 

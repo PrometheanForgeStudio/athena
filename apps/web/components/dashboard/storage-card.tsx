@@ -28,6 +28,7 @@ import {
 } from "@workspace/ui/components/progress"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
+import { canCreateShare } from "@/components/files/elevation"
 import { useCapabilities } from "@/components/capabilities-provider"
 import { useRemotes } from "@/components/cloud/use-remotes"
 import type { Location } from "@/components/files/file-utils"
@@ -103,12 +104,12 @@ export function StorageCard() {
   const [locations, setLocations] = React.useState<Location[]>([])
   const [smb, setSmb] = React.useState<NetworkShare[]>([])
   const [nfs, setNfs] = React.useState<NetworkShare[]>([])
-  const smbReady =
-    manifest?.capabilities.find((c) => c.id === "shares.smb")?.status ===
-    "ready"
-  const nfsReady =
-    manifest?.capabilities.find((c) => c.id === "shares.nfs")?.status ===
-    "ready"
+  const smbReady = canCreateShare(
+    manifest?.capabilities.find((c) => c.id === "shares.smb")
+  )
+  const nfsReady = canCreateShare(
+    manifest?.capabilities.find((c) => c.id === "shares.nfs")
+  )
 
   React.useEffect(() => {
     void api.GET("/api/files/locations").then(({ data }) => {

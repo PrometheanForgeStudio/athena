@@ -82,7 +82,7 @@ async def create_nfs_share(
     """Export a location over NFS to the listed clients (501 if the host can't)."""
     cap = await require_share_capability(request, "shares.nfs")
     flavor = nfs.flavor_for(cap.provider)
-    elevation = share_elevation(cap, password)
+    elevation = await share_elevation(request, db, user.user.username, cap, password)
     try:
         entry = await _run(
             with_elevation(
@@ -124,7 +124,7 @@ async def remove_nfs_share(
     location_id = share.location_id
     cap = await require_share_capability(request, "shares.nfs")
     flavor = nfs.flavor_for(cap.provider)
-    elevation = share_elevation(cap, password)
+    elevation = await share_elevation(request, db, user.user.username, cap, password)
     try:
         await _run(with_elevation(elevation, lambda: nfs.remove_share(db, share_id, flavor=flavor)))
     except FileError as exc:
