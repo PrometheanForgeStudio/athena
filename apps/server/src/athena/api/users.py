@@ -10,9 +10,9 @@ from sqlmodel import col, delete, func, select
 from athena import audit
 from athena.api.auth import USERNAME_RE
 from athena.auth import service
-from athena.auth.deps import AdminUser, DbSession
+from athena.auth.deps import AdminUser, DbSession, SettingsStore
 from athena.db.models import AuthSession, FileLocation, Share, User
-from athena.files import locations
+from athena.files import locations, webdav
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -71,6 +71,12 @@ def _sign_out(db: DbSession, user_id: int) -> None:
     db.exec(delete(AuthSession).where(AuthSession.user_id == user_id))
 
 
+def _revoke_webdav(db: DbSession, settings_file: SettingsStore, by: str, username: str) -> None:
+    """The WebDAV password opens every location, so it ends with its account's admin role."""
+    if webdav.revoke_password(settings_file, username):
+        audit.record(db, by, "settings.webdav", "password revoked", username)
+
+
 @router.get("", operation_id="listUsers")
 def list_users(_: AdminUser, db: DbSession) -> list[UserRow]:
     rows = db.exec(select(User).order_by(User.created_at, User.id)).all()
@@ -78,10 +84,14 @@ def list_users(_: AdminUser, db: DbSession) -> list[UserRow]:
 
 
 @router.post("", operation_id="createUser", status_code=status.HTTP_201_CREATED)
-def create_user(body: NewUser, me: AdminUser, db: DbSession) -> UserRow:
+def create_user(
+    body: NewUser, me: AdminUser, db: DbSession, settings_file: SettingsStore
+) -> UserRow:
     taken = db.exec(select(User).where(func.lower(User.username) == body.username.lower())).first()
     if taken is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "That username is taken")
+    # A password left over from an earlier account with this name isn't the new one's.
+    _revoke_webdav(db, settings_file, me.user.username, body.username)
     user = service.create_user(db, body.username, body.password, is_admin=body.is_admin)
     audit.record(
         db, me.user.username, "user.create", user.username, "admin" if user.is_admin else "user"
@@ -90,7 +100,13 @@ def create_user(body: NewUser, me: AdminUser, db: DbSession) -> UserRow:
 
 
 @router.patch("/{user_id}", operation_id="updateUser")
-def update_user(user_id: UserId, body: UserUpdate, me: AdminUser, db: DbSession) -> UserRow:
+def update_user(
+    user_id: UserId,
+    body: UserUpdate,
+    me: AdminUser,
+    db: DbSession,
+    settings_file: SettingsStore,
+) -> UserRow:
     """Change a user's role or reset their password."""
     user = _get(db, user_id)
     if body.is_admin is None and body.password is None:
@@ -105,6 +121,8 @@ def update_user(user_id: UserId, body: UserUpdate, me: AdminUser, db: DbSession)
         audit.record(
             db, me.user.username, "user.update", user.username, "admin" if user.is_admin else "user"
         )
+        if not user.is_admin:
+            _revoke_webdav(db, settings_file, me.user.username, user.username)
     if body.password is not None:
         service.set_password(db, user, body.password)
         audit.record(db, me.user.username, "user.password_reset", user.username)
@@ -113,7 +131,13 @@ def update_user(user_id: UserId, body: UserUpdate, me: AdminUser, db: DbSession)
 
 
 @router.delete("/{user_id}", operation_id="deleteUser", status_code=status.HTTP_204_NO_CONTENT)
-def delete_user(request: Request, user_id: UserId, me: AdminUser, db: DbSession) -> None:
+def delete_user(
+    request: Request,
+    user_id: UserId,
+    me: AdminUser,
+    db: DbSession,
+    settings_file: SettingsStore,
+) -> None:
     """Remove an account, its links and its "My files" folder with everything in it."""
     user = _get(db, user_id)
     if user.id == me.user.id:
@@ -127,5 +151,6 @@ def delete_user(request: Request, user_id: UserId, me: AdminUser, db: DbSession)
     db.exec(delete(FileLocation).where(col(FileLocation.owner_id) == user_id))
     db.delete(user)
     db.commit()
+    _revoke_webdav(db, settings_file, me.user.username, username)
     locations.delete_user_folder(request.app.state.settings.data_dir, user_id)
     audit.record(db, me.user.username, "user.delete", username, "folder deleted")

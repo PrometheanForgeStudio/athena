@@ -8,6 +8,10 @@ anything beside it, and a symlink inside it that points elsewhere is refused.
 A password-protected link is unlocked with a cookie whose value is an HMAC of the
 token keyed by the link's password hash. It needs no server-side state, and changing
 or removing the password invalidates it.
+
+A link gives no more than its creator has now: every request checks that the creator
+still exists and can open the location. A link that fails this is kept (it works again
+if the access comes back) but answers as if it didn't exist.
 """
 
 import hashlib
@@ -20,7 +24,8 @@ from typing import Literal
 
 from sqlmodel import Session, select
 
-from athena.db.models import FileLocation, Share
+from athena.db.models import FileLocation, Share, User
+from athena.files import locations
 from athena.files.paths import BadPath, FileError, NotFound, resolve, root_of
 
 ShareMode = Literal["read", "upload"]
@@ -97,11 +102,17 @@ class Opened:
 
 def find(db: Session, token: str) -> Share:
     share = db.exec(select(Share).where(Share.token == token)).first()
-    if share is None:
+    if share is None or not _owner_has_access(db, share):
         raise NotFound("This link doesn't exist or was removed")
     if expired(share):
         raise Gone("This link has expired")
     return share
+
+
+def _owner_has_access(db: Session, share: Share) -> bool:
+    owner = db.get(User, share.owner_id) if share.owner_id is not None else None
+    loc = db.get(FileLocation, share.location_id)
+    return owner is not None and loc is not None and locations.can_open(loc, owner)
 
 
 def open_share(db: Session, token: str, cookie: str | None) -> Opened:

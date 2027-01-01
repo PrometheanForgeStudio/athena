@@ -32,10 +32,10 @@ from athena.api.files import (
 )
 from athena.auth.deps import Authed, DbSession
 from athena.auth.service import LoginThrottle, hash_password, verify_password
-from athena.db.models import FileLocation, Share
+from athena.db.models import FileLocation, Share, User
 from athena.files import ops, shares
 from athena.files.ops import Listing
-from athena.files.paths import FileError, NotFound, resolve
+from athena.files.paths import FileError, NotFound, protect, resolve
 from athena.files.shares import ShareMode
 
 router = APIRouter(prefix="/shares", tags=["shares"])
@@ -252,6 +252,11 @@ def _cookie(request: Request, share: Share) -> str | None:
 def _opened(request: Request, db: Session, token: str) -> shares.Opened:
     try:
         share = shares.find(db, token)
+        # The router opens every user's folder to visitors; narrow that to what the
+        # link's owner may reach, before anything looks at the files.
+        owner = db.get(User, share.owner_id)
+        if owner is not None and not owner.is_admin:
+            protect(request.app.state.settings.data_dir, owner.id)
         return shares.open_share(db, token, _cookie(request, share))
     except FileError as exc:
         raise _fail(exc) from exc
