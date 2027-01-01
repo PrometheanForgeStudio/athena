@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-rc.29](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.28...v0.1.0-rc.29) (2027-01-01)
+
+
+### Features
+
+* **shares:** manage Samba users and edit shares in place ([#545](https://github.com/PrometheanForgeStudio/athena/issues/545)) ([9b42758](https://github.com/PrometheanForgeStudio/athena/commit/9b427587e4fc50a0af93ae7f363758359190fcdb))
+
 ## [0.1.0-rc.28](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.27...v0.1.0-rc.28) (2027-01-01)
 
 
