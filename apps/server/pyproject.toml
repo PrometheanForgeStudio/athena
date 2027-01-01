@@ -24,7 +24,7 @@ dependencies = [
     "cryptography>=50.0.2",
     "croniter>=1.0",
     "httpx2>=2.16.0",
-    "pydantic-ai-harness[dynamic-workflow,prompt-injection-defender,repair-tool-arguments,skills,codemode]==0.83.0",
+    "pydantic-ai-harness[dynamic-workflow,prompt-injection-defender,repair-tool-arguments,skills,codemode]==1.1.0",
     "mcp>=2.3,<3.0",
     "fastmcp>=4.2.3,<5.0",
     "exa-py>=2.28.0",
