@@ -9,7 +9,7 @@ Finished work is in `docs/HISTORY.md` (read it only when needed). When you finis
 ## In progress
 
 - Cloudflare subdomains (`docs/specs/cloudflare-subdomains.md`): built and audited against a fake. Not verified: real account/tunnel, installed cloudflared service.
-- E2E on `main` (`fix/e2e-port`): PR open. Next: read its E2E run; the Windows "Diagnose Windows" step shows why Athena logs nothing there.
+- Tests (`docs/specs/test-coverage.md`, needs a yes): `main` CI red (server jobs), blocks merges. `brew/installed` 502 cause unknown (now logged). E2E `apps` unverified.
 - Container admin (`docs/specs/container-admin.md`): all 6 parts done. Not verified: Podman, Windows.
 - Caddy takes Athena's port (`athena/front.py`): tried on macOS with a real Caddy on a spare port. Not verified: port 80 itself, Linux (systemd capability), Windows, a running tunnel.
 - Caddy (#473) not verified: Linux, Windows, a real tunnel, WebSocket apps. Follow-up: translate `caddy` strings.
