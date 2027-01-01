@@ -26,3 +26,4 @@
 - The Linux service runs as the installing user (#440), while `sudo athena update` runs the helper as root: anything the helper writes into the data dir must keep the old owner, or the service can't read it (a rollback left `athena.db` root-owned and the old version never started).
 - Hosted Windows runners ship IIS on port 80, which answers 404: the E2E stops `W3SVC` before installing.
 - Never set `CapabilityBoundingSet=` (or `NoNewPrivileges`) on the user-run Linux unit: it binds `sudo` too, which fails with "unable to change to root gid" even with the right password. Unit tests with a fake `sudo` can't see this; check in a VM with the real unit.
+- `SupplementaryGroups=` naming a missing group stops the unit with `status=216/GROUP` in a restart loop; name `docker` only when it exists.
