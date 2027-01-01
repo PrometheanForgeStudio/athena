@@ -238,7 +238,37 @@
     "cancel": "Cancel",
     "yes": "Yes",
     "no": "No",
-    "removeShare": "Remove SMB share {{name}}"
+    "removeShare": "Remove SMB share {{name}}",
+    "editShare": "Edit share",
+    "editShareNamed": "Edit SMB share {{name}}",
+    "editTitle": "Edit SMB share",
+    "save": "Save",
+    "updated": "SMB share updated",
+    "users": {
+      "title": "Samba users",
+      "description": "The sign-ins other computers use to open your shares. They are separate from Athena accounts.",
+      "add": "Add user",
+      "addDescription": "A new name also creates an account on this computer that can only use file shares. For an existing account, this sets its Samba password.",
+      "empty": "No Samba users yet.",
+      "username": "Username",
+      "usernameHint": "Lowercase letters, digits, _ and -.",
+      "password": "Password",
+      "passwordHint": "At least {{count}} characters.",
+      "changePassword": "Change password",
+      "changePasswordFor": "Change the password of {{name}}",
+      "removeNamed": "Remove Samba user {{name}}",
+      "removeTitle": "Remove user",
+      "removeCreated": "Remove {{name}}? Its account on this computer is deleted too.",
+      "removeExisting": "Remove {{name}} from Samba? The account on this computer stays.",
+      "added": "Samba user added",
+      "saved": "Password changed",
+      "removed": "Samba user removed",
+      "whoMayConnect": "Who may connect",
+      "whoMayConnectHint": "Chosen users read and write files as the folder's owner. Leave all unticked to let any Samba user connect.",
+      "noneYet": "No Samba users yet. Add one on the Network shares page so people can sign in."
+    },
+    "fileSharingOffTitle": "File Sharing is off on this Mac",
+    "fileSharingOff": "Nothing can connect until you turn it on in System Settings → General → Sharing → File Sharing. Then open Options and tick your account under Windows File Sharing. Check the folders listed there first: some allow guests."
   },
   "network": {
     "title": "Network shares",
@@ -267,7 +297,10 @@
       "whoMayMount": "Who may mount",
       "clientsHint": "IP addresses, networks like 192.168.1.0/24, or host names, separated by commas.",
       "clientsRequired": "List at least one client that may mount it",
-      "confirmEverywhere": "That network includes every address. Anyone who can reach this computer could mount the folder. Continue?"
+      "confirmEverywhere": "That network includes every address. Anyone who can reach this computer could mount the folder. Continue?",
+      "updated": "NFS share updated",
+      "editTitle": "Edit NFS share",
+      "editShareNamed": "Edit NFS share {{name}}"
     },
     "pickFolder": "Pick a folder to share",
     "nameRequired": "Give the share a name",
@@ -282,6 +315,7 @@
       "title": "Remove share",
       "action": "Remove"
     },
-    "allShares": "All network shares"
+    "allShares": "All network shares",
+    "macAddress": "address for Mac and Linux"
   }
 }

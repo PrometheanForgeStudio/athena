@@ -21,12 +21,15 @@ import { ElevationHint } from "@/components/files/elevation"
  * host needs it, and returns an error message to show here, or null when it worked. */
 export function RemoveShareDialog({
   open,
+  title,
   description,
   capability,
   onClose,
   onConfirm,
 }: {
   open: boolean
+  /** Defaults to "Remove share". */
+  title?: string
   description: string
   capability: Schemas["Capability"] | undefined
   onClose: () => void
@@ -55,7 +58,7 @@ export function RemoveShareDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("network.remove.title")}</DialogTitle>
+          <DialogTitle>{title ?? t("network.remove.title")}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <form

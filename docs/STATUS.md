@@ -8,6 +8,7 @@ Finished work is in `docs/HISTORY.md` (read it only when needed). When you finis
 
 ## In progress
 
+- Samba users, share editing: not verified on a real host (any OS).
 - Linux root actions through the host password (SMB, NFS, runtimes, tunnels): PR open. Not verified: Fedora, sudo-rs, real tunnels.
 - Cloudflare subdomains (`docs/specs/cloudflare-subdomains.md`): built and audited against a fake. Not verified: real account/tunnel, installed cloudflared service.
 - Tests (`docs/specs/test-coverage.md`): `main` not yet confirmed green; check full server run (one Ubuntu run crawled). Next: part 2 (permission matrix).
@@ -26,11 +27,11 @@ Finished work is in `docs/HISTORY.md` (read it only when needed). When you finis
 - Windows E2E flake: `GET /api/containers` sometimes 500s under the service (`WinError 6`, see gotchas/windows.md).
 - M7 D stage 2 follow-ups: nest delegate tool calls; warn on small Ollama context; phone waiting-question card below the plan bar.
 - Dashboard: touch dragging on phone; app "update available" badge (`AppOut` lacks the field).
-- Webhook app restart took 10 min; `GET /api/automation/jobs` hung (slow Colima).
+- Slow Colima: webhook app restart 10 min, jobs list hung.
 - Agent tooling: after merge, run `node scripts/agents-setup.mjs` and `hermes mcp remove github`; approve the Hermes hook once.
 - Not verified: Windows terminal (ConPTY + PowerShell) beyond CI's pty tests; container shell in WSL.
 - Not yet verified for real: other Linux system managers' install/uninstall (dnf, pacman, zypper, apk; apt checked in Lima VM, see #26) and every Windows manager.
-- Not verified in browser: compose variant picker (#109), cloud wizard (#97), remote cards (#92).
+- Not browser-verified: #92, #97, #109 UI.
 - Catalog smoke test (#169–#176): store apps installed on macOS arm64 (Colima); `smoke: skip` marks heavy ones. Next: `Catalog smoke` workflow (amd64/arm64).
 - Tunnel follow-ups (#150): ngrok service files hold a `${NGROK_AUTHTOKEN}` placeholder; only a Cloudflare quick tunnel was tested.
 - models.dev providers left out (SDK needed): watsonx, GitLab, SAP AI Core, gateways.

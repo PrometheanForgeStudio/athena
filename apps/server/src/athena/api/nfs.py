@@ -52,6 +52,13 @@ class NfsShareIn(BaseModel):
     read_only: bool = False
 
 
+class NfsShareEdit(BaseModel):
+    clients: Annotated[
+        list[Annotated[str, Field(max_length=260)]], Field(max_length=nfs.MAX_CLIENTS)
+    ]
+    read_only: bool = False
+
+
 def _out(entry: nfs.NfsShareEntry) -> NfsShareOut:
     return NfsShareOut(
         id=entry.id,
@@ -131,3 +138,39 @@ async def remove_nfs_share(
         raise _fail(exc) from exc
     await release_mount(request, db, location_id)
     audit.record(db, user.user.username, "nfs.share.remove", f"NFS:{share.path}")
+
+
+@router.put("/{share_id}", operation_id="updateNfsShare")
+async def update_nfs_share(
+    share_id: int,
+    body: NfsShareEdit,
+    request: Request,
+    user: Authed,
+    db: DbSession,
+    password: HostPassword = None,
+) -> NfsShareOut:
+    """Change a share's clients and access without removing it."""
+    if db.get(NfsShare, share_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such NFS share")
+    cap = await require_share_capability(request, "shares.nfs")
+    flavor = nfs.flavor_for(cap.provider)
+    elevation = await share_elevation(request, db, user.user.username, cap, password)
+    try:
+        entry = await _run(
+            with_elevation(
+                elevation,
+                lambda: nfs.update_share(
+                    db, share_id, body.clients, read_only=body.read_only, flavor=flavor
+                ),
+            )
+        )
+    except FileError as exc:
+        raise _fail(exc) from exc
+    audit.record(
+        db,
+        user.user.username,
+        "nfs.share.update",
+        f"NFS:{entry.path}",
+        f"{entry.location_name} to {', '.join(entry.clients)}",
+    )
+    return _out(entry)

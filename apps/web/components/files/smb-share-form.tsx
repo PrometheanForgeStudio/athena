@@ -12,6 +12,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@workspace/ui/components/field"
+import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Input } from "@workspace/ui/components/input"
 import {
   Select,
@@ -31,19 +32,21 @@ import {
   passwordFor,
   hostPasswordHeader,
 } from "@/components/files/elevation"
+import { useSmbHost, useSmbUsers } from "@/components/files/smb-users"
 
 type Location = Schemas["LocationOut"]
 
-/** The form that publishes a file location over SMB. Used by the Network shares page and
- * by the file explorer's Share dialog (`fixedLocation` skips the folder picker).
- * `actions` renders the buttons inside the form. */
+/** The form that publishes a file location over SMB, or edits a `share`. Used by the
+ * Network shares page and by the file explorer's Share dialog (`fixedLocation` skips the
+ * folder picker). `actions` renders the buttons inside the form. */
 export function SmbShareForm({
   id,
   locations,
   fixedLocation,
   folder = "",
   defaultName,
-  onCreated,
+  share,
+  onSaved,
   actions,
 }: {
   id: string
@@ -52,19 +55,24 @@ export function SmbShareForm({
   /** A folder inside `fixedLocation` to share, instead of the whole location. */
   folder?: string
   defaultName?: string
-  onCreated: () => void
+  /** The share to edit; without it the form creates one. */
+  share?: Schemas["SmbShareOut"]
+  onSaved: () => void
   actions: (state: { pending: boolean }) => React.ReactNode
 }) {
   const { t } = useTranslation("files")
   const capability = useCapability("shares.smb")
   const [pending, setPending] = React.useState(false)
   const [picked, setPicked] = React.useState<number | null>(null)
-  const [name, setName] = React.useState(defaultName ?? "")
-  const [readOnly, setReadOnly] = React.useState(false)
-  const [guestOk, setGuestOk] = React.useState(false)
+  const [name, setName] = React.useState(share?.name ?? defaultName ?? "")
+  const [readOnly, setReadOnly] = React.useState(share?.read_only ?? false)
+  const [guestOk, setGuestOk] = React.useState(share?.guest_ok ?? false)
+  const [users, setUsers] = React.useState<string[]>(share?.users ?? [])
+  const host = useSmbHost()
+  const { users: sambaUsers } = useSmbUsers(host?.manages_users)
   const { ask, remember, forget } = useHostPassword()
   const [formError, setFormError] = React.useState<string | null>(null)
-  const locationId = fixedLocation ?? picked
+  const locationId = share?.location_id ?? fixedLocation ?? picked
 
   const locationItems = React.useMemo(
     () => (locations ?? []).map((loc) => ({ value: loc.id, label: loc.name })),
@@ -84,19 +92,29 @@ export function SmbShareForm({
       setFormError(t("network.nameRequired"))
       return
     }
-    const password = await passwordFor(capability, ask, t("smb.createShare"))
+    const password = await passwordFor(
+      capability,
+      ask,
+      t(share ? "smb.editShare" : "smb.createShare")
+    )
     if (password === undefined) return
     setPending(true)
-    const { data, error: err } = await api.POST("/api/shares/smb", {
-      body: {
-        location: locationId,
-        folder,
-        name,
-        read_only: readOnly,
-        guest_ok: guestOk,
-      },
-      params: { header: hostPasswordHeader(capability, password) },
-    })
+    const header = hostPasswordHeader(capability, password)
+    const body = {
+      name,
+      read_only: readOnly,
+      guest_ok: guestOk,
+      users: guestOk ? [] : users,
+    }
+    const { data, error: err } = share
+      ? await api.PUT("/api/shares/smb/{share_id}", {
+          body,
+          params: { path: { share_id: share.id }, header },
+        })
+      : await api.POST("/api/shares/smb", {
+          body: { ...body, location: locationId, folder },
+          params: { header },
+        })
     setPending(false)
     if (!data) {
       forget()
@@ -104,21 +122,24 @@ export function SmbShareForm({
       return
     }
     if (password) remember(password)
-    setName(defaultName ?? "")
-    setReadOnly(false)
-    setGuestOk(false)
+    if (!share) {
+      setName(defaultName ?? "")
+      setReadOnly(false)
+      setGuestOk(false)
+      setUsers([])
+    }
     toast.add({
       type: "success",
-      title: t("smb.created"),
+      title: t(share ? "smb.updated" : "smb.created"),
       description: `\\\\${serverHost()}\\${data.name}`,
     })
-    onCreated()
+    onSaved()
   }
 
   return (
     <form id={id} onSubmit={submit} className="flex flex-col gap-4">
       <FieldGroup>
-        {fixedLocation === undefined ? (
+        {fixedLocation === undefined && !share ? (
           <Field>
             <FieldLabel htmlFor={`${id}-location`}>
               {t("smb.folderToShare")}
@@ -189,6 +210,35 @@ export function SmbShareForm({
             </Field>
           ) : null}
         </div>
+        {host?.manages_users && !guestOk ? (
+          <Field>
+            <FieldLabel>{t("smb.users.whoMayConnect")}</FieldLabel>
+            <FieldDescription>
+              {sambaUsers?.length
+                ? t("smb.users.whoMayConnectHint")
+                : t("smb.users.noneYet")}
+            </FieldDescription>
+            {sambaUsers?.map((user) => (
+              <Field key={user.username} orientation="horizontal">
+                <Checkbox
+                  id={`${id}-user-${user.username}`}
+                  checked={users.includes(user.username)}
+                  onCheckedChange={(checked) =>
+                    setUsers((current) =>
+                      checked
+                        ? [...current, user.username]
+                        : current.filter((u) => u !== user.username)
+                    )
+                  }
+                  disabled={pending}
+                />
+                <FieldLabel htmlFor={`${id}-user-${user.username}`}>
+                  {user.username}
+                </FieldLabel>
+              </Field>
+            ))}
+          </Field>
+        ) : null}
         <ElevationHint capability={capability} />
         {formError ? <FieldError>{formError}</FieldError> : null}
       </FieldGroup>

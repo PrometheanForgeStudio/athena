@@ -50,7 +50,8 @@ export function NfsShareForm({
   locations,
   fixedLocation,
   folder = "",
-  onCreated,
+  share,
+  onSaved,
   actions,
 }: {
   id: string
@@ -58,18 +59,20 @@ export function NfsShareForm({
   fixedLocation?: number
   /** A folder inside `fixedLocation` to share, instead of the whole location. */
   folder?: string
-  onCreated: () => void
+  /** The share to edit; without it the form creates one. */
+  share?: Schemas["NfsShareOut"]
+  onSaved: () => void
   actions: (state: { pending: boolean }) => React.ReactNode
 }) {
   const { t } = useTranslation("files")
   const capability = useCapability("shares.nfs")
   const [pending, setPending] = React.useState(false)
   const [picked, setPicked] = React.useState<number | null>(null)
-  const [clients, setClients] = React.useState("")
-  const [readOnly, setReadOnly] = React.useState(false)
+  const [clients, setClients] = React.useState(share?.clients.join(", ") ?? "")
+  const [readOnly, setReadOnly] = React.useState(share?.read_only ?? false)
   const { ask, remember, forget } = useHostPassword()
   const [formError, setFormError] = React.useState<string | null>(null)
-  const locationId = fixedLocation ?? picked
+  const locationId = share?.location_id ?? fixedLocation ?? picked
 
   const locationItems = React.useMemo(
     () => (locations ?? []).map((loc) => ({ value: loc.id, label: loc.name })),
@@ -93,18 +96,24 @@ export function NfsShareForm({
       !window.confirm(t("network.nfs.confirmEverywhere"))
     )
       return
-    const password = await passwordFor(capability, ask, t("smb.createShare"))
+    const password = await passwordFor(
+      capability,
+      ask,
+      t(share ? "smb.editShare" : "smb.createShare")
+    )
     if (password === undefined) return
     setPending(true)
-    const { data, error: err } = await api.POST("/api/shares/nfs", {
-      body: {
-        location: locationId,
-        folder,
-        clients: list,
-        read_only: readOnly,
-      },
-      params: { header: hostPasswordHeader(capability, password) },
-    })
+    const header = hostPasswordHeader(capability, password)
+    const body = { clients: list, read_only: readOnly }
+    const { data, error: err } = share
+      ? await api.PUT("/api/shares/nfs/{share_id}", {
+          body,
+          params: { path: { share_id: share.id }, header },
+        })
+      : await api.POST("/api/shares/nfs", {
+          body: { ...body, location: locationId, folder },
+          params: { header },
+        })
     setPending(false)
     if (!data) {
       forget()
@@ -112,14 +121,16 @@ export function NfsShareForm({
       return
     }
     if (password) remember(password)
-    setClients("")
-    setReadOnly(false)
+    if (!share) {
+      setClients("")
+      setReadOnly(false)
+    }
     toast.add({
       type: "success",
-      title: t("network.nfs.created"),
+      title: t(share ? "network.nfs.updated" : "network.nfs.created"),
       description: `${serverHost()}:${data.path}`,
     })
-    onCreated()
+    onSaved()
   }
 
   return (
@@ -131,7 +142,7 @@ export function NfsShareForm({
             {t("network.nfs.noPasswordsDescription")}
           </AlertDescription>
         </Alert>
-        {fixedLocation === undefined ? (
+        {fixedLocation === undefined && !share ? (
           <Field>
             <FieldLabel htmlFor={`${id}-location`}>
               {t("smb.folderToShare")}
