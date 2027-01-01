@@ -288,6 +288,49 @@ def test_folder_downloads_as_zip(api: tuple[TestClient, int], tree: Path) -> Non
     assert zf.read("docs/notes.txt") == b"hello\n"
 
 
+def zip_of(client: TestClient, loc: int, paths: list[str]) -> tuple[str, zipfile.ZipFile]:
+    res = client.post("/api/files/zip", json={"location": loc, "paths": paths})
+    assert res.status_code == 200, res.text
+    res = client.get(f"/api/files/zip/{res.json()['token']}")
+    assert res.status_code == 200, res.text
+    assert res.headers["content-type"] == "application/zip"
+    return res.headers["content-disposition"], zipfile.ZipFile(io.BytesIO(res.content))
+
+
+def test_a_selection_downloads_as_one_zip(api: tuple[TestClient, int], tree: Path) -> None:
+    client, loc = api
+    disposition, zf = zip_of(client, loc, ["docs", "photo.png", "Zeta"])
+    assert "filename*=UTF-8''Share.zip" in disposition
+    assert sorted(zf.namelist()) == ["Zeta/", "docs/notes.txt", "photo.png"]
+    assert zf.read("photo.png") == b"\x89PNG fake"
+    # In a folder, the zip takes the folder's name and holds the items at its top.
+    (tree / "docs" / "old.txt").write_bytes(b"old")
+    os.utime(tree / "docs" / "old.txt", (0, 0))  # before 1980, which zip can't record
+    disposition, zf = zip_of(client, loc, ["docs/notes.txt", "docs/old.txt"])
+    assert "filename*=UTF-8''docs.zip" in disposition
+    assert sorted(zf.namelist()) == ["notes.txt", "old.txt"]
+    assert zf.read("old.txt") == b"old"
+
+
+def test_a_selection_is_checked(api: tuple[TestClient, int], tree: Path, tmp_path: Path) -> None:
+    client, loc = api
+
+    def post(paths: list[str]) -> int:
+        return client.post("/api/files/zip", json={"location": loc, "paths": paths}).status_code
+
+    assert post([]) == 422
+    assert post(["photo.png", "missing"]) == 404
+    assert post(["photo.png", "docs/notes.txt"]) == 400  # not in the same folder
+    assert post(["../secret"]) == 400
+    assert post([""]) == 422
+    assert client.get("/api/files/zip/unknown").status_code == 404
+    (tmp_path / "outside").write_bytes(b"private")
+    symlink(tree / "escape", tmp_path / "outside")
+    assert post(["escape"]) == 403
+    _, zf = zip_of(client, loc, ["escape", "photo.png"])
+    assert zf.namelist() == ["photo.png"]
+
+
 # --- Changing --------------------------------------------------------------------------
 
 

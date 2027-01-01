@@ -49,6 +49,7 @@ from athena.crypto import SecretBox
 from athena.db import Database
 from athena.files.locations import seed_defaults
 from athena.files.webdav import WebDavMiddleware
+from athena.files.zips import ZipTickets
 from athena.https.manager import HttpsManager
 from athena.https.redirect import HttpsRedirectMiddleware
 from athena.jobs import JobManager
@@ -214,6 +215,7 @@ def create_app(
     app.state.share_throttle = LoginThrottle(limit=10)
     app.state.host_password_throttle = LoginThrottle()
     app.state.jobs = JobManager()
+    app.state.zip_tickets = ZipTickets()
     app.state.app_jobs = {}
     app.state.backup_locks = {}
     app.state.backup_diffs = {}

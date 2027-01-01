@@ -16,6 +16,7 @@
   },
   "view": {
     "deleteFailed": "Couldn't delete",
+    "downloadFailed": "Couldn't download",
     "deletedOne": "Deleted {{name}}",
     "deletedMany_one": "Deleted {{count}} item",
     "deletedMany_other": "Deleted {{count}} items",
