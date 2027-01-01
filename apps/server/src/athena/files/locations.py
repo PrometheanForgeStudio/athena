@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from athena.db.models import FileLocation, SystemSetting, User
 from athena.files.paths import BadPath, Conflict, NotFound
-from athena.host_user import make_shared
+from athena.host_user import make_user_folder_private
 
 SEEDED_KEY = "files_defaults_seeded"
 
@@ -65,7 +65,7 @@ def ensure_user_folder(db: Session, data_dir: Path, user: User) -> FileLocation:
     found = db.exec(select(FileLocation).where(FileLocation.owner_id == user.id)).first()
     folder = user_folder(data_dir, user.id)
     folder.mkdir(parents=True, exist_ok=True)
-    make_shared(folder)
+    make_user_folder_private(folder)
     if found is not None:
         if found.path != str(folder.resolve()):  # the data folder was moved
             found.path = str(folder.resolve())

@@ -1,5 +1,6 @@
 """Per-user folders and which locations plain users may open (docs/specs/user-folders.md)."""
 
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -155,3 +156,29 @@ def test_admins_have_their_own_folder_too(admin: TestClient, tmp_path: Path) -> 
     alice = make_user(admin, "alice")
     mine(alice)
     assert alice.get("/api/files/list", params={"location": own[0]["id"]}).status_code == 404
+
+
+POSIX_ONLY = pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes")
+
+
+@POSIX_ONLY
+def test_my_files_is_closed_to_other_os_accounts(admin: TestClient, tmp_path: Path) -> None:
+    loc = mine(admin)
+    folder = tmp_path / "data" / "users" / str(loc["owner_id"]) / "files"
+    assert folder.stat().st_mode & 0o777 == 0o700
+
+
+@POSIX_ONLY
+def test_startup_closes_folders_an_earlier_version_left_open(tmp_path: Path) -> None:
+    folder = tmp_path / "data" / "users" / "1" / "files"
+    folder.mkdir(parents=True)
+    folder.chmod(0o777)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    elsewhere.chmod(0o755)
+    linked = tmp_path / "data" / "users" / "2" / "files"
+    linked.parent.mkdir()
+    linked.symlink_to(elsewhere)
+    make_app(tmp_path)
+    assert folder.stat().st_mode & 0o777 == 0o700
+    assert elsewhere.stat().st_mode & 0o777 == 0o755  # a link isn't followed

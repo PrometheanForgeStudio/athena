@@ -236,7 +236,8 @@ def ensure_owner(path: Path) -> bool:
 
 
 def make_shared(path: Path) -> bool:
-    """Let every local user read/write a directory (app data, a user's files)."""
+    """Let every local user read/write a directory (app data, which containers use
+    under their own user ids)."""
     if not _posix():
         # Windows ACLs are per-user/profile; Athena's data is under the service
         # account's profile, so "all OS users" isn't a safe default there.
@@ -258,6 +259,22 @@ def make_private(path: Path, *, directory: bool) -> bool:
     except OSError as exc:
         log.warning("couldn't restrict %s: %s", path, exc)
         return False
+
+
+def make_user_folder_private(path: Path) -> None:
+    """Give a user's "My files" folder to the installing user, closed to other OS
+    accounts. What's inside keeps its modes: nobody else can reach it."""
+    if not _posix() or path.is_symlink():
+        return
+    ensure_owner(path)
+    make_private(path, directory=True)
+
+
+def secure_user_folders(data_dir: Path) -> None:
+    """Close folders left open to every account (earlier versions, restored backups)."""
+    for path in (data_dir / "users").glob("*/files"):
+        if path.is_dir():
+            make_user_folder_private(path)
 
 
 def prepare_data_dir(data_dir: Path) -> None:
@@ -306,3 +323,4 @@ def prepare_data_dir(data_dir: Path) -> None:
         path = data_dir / name
         if path.is_file():
             make_private(path, directory=False)
+    secure_user_folders(data_dir)

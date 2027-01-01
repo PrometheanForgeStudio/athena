@@ -31,6 +31,7 @@ from athena.backup import snapshots, versions
 from athena.backup.restic import Repository, Restic, ResticError, failure_message
 from athena.config import SETTINGS_FILE
 from athena.crypto import KEY_FILE
+from athena.host_user import secure_user_folders
 from athena.jobs import Job, run_or_fail
 from athena.updates import version_key
 
@@ -469,6 +470,8 @@ async def restore_users(
         await job.log("Replacing the users' folder")
         # Shielded: a half-done swap would leave the accounts without their files.
         moved = await asyncio.shield(asyncio.to_thread(_swap_users, data_dir, staged, aside))
+        # A version saved by an earlier release has folders open to every OS account.
+        await asyncio.to_thread(secure_user_folders, data_dir)
         if moved:
             await job.log(f"The old folder is kept as {aside.name}")
         await job.log(f"Restored the files of {kept} account(s)")
