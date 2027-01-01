@@ -7,13 +7,16 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from athena import audit, system_settings
+from athena.api.elevation import host_password
+from athena.api.netshares import HostPassword
 from athena.auth.deps import Authed, DbSession, SettingsStore, require_admin, require_user
 from athena.crypto import SecretBox, SecretError
+from athena.files import netshare
 from athena.jobs import Job, JobManager
 from athena.platform.store import CapabilityStore
 from athena.system_settings import SystemSettings, load, save
 from athena.tunnel import autostart as tunnel_autostart
-from athena.tunnel import get_provider, publish, tailscale_ports
+from athena.tunnel import get_provider, publish, servicefiles, tailscale_ports
 from athena.tunnel.autostart import start_job
 from athena.tunnel.base import TunnelProvider
 
@@ -55,6 +58,13 @@ def check_replaced(
             status.HTTP_409_CONFLICT,
             "You're connected through this tunnel. Open Athena on your network to change it",
         )
+    # Removing its service takes the password, which this change doesn't carry: without
+    # this the tunnel would stay public while the page says it's off.
+    if provider is not None and servicefiles.needs_sudo() and provider.service_installed():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Turn off starting {provider.label} on boot first: it needs your password",
+        )
     return provider
 
 
@@ -67,6 +77,8 @@ class TunnelStatusResponse(BaseModel):
     detail: str | None = None
     config: dict | None = None
     capability_status: str | None = None  # ready/stopped/missing
+    service_needs_password: bool = False
+    """Turning auto-start on or off asks for the computer's password (sudo)."""
 
 
 class TunnelConfigRequest(BaseModel):
@@ -95,9 +107,12 @@ class TunnelConfigResponse(BaseModel):
 async def get_tunnel_status(request: Request, settings_file: SettingsStore) -> TunnelStatusResponse:
     """Get current tunnel status."""
     settings = load(settings_file)
+    # The auto-start switch shows whether or not the tunnel is on.
+    needs_password = servicefiles.needs_sudo()
 
     if not settings.tunnel_enabled or not settings.tunnel_provider:
         return TunnelStatusResponse(
+            service_needs_password=needs_password,
             running=False,
             provider=None,
             detail="Tunnel disabled",
@@ -107,6 +122,7 @@ async def get_tunnel_status(request: Request, settings_file: SettingsStore) -> T
     provider = get_provider(f"tunnel.{settings.tunnel_provider}")
     if not provider:
         return TunnelStatusResponse(
+            service_needs_password=needs_password,
             running=False,
             provider=settings.tunnel_provider,
             detail="Unknown provider",
@@ -130,6 +146,7 @@ async def get_tunnel_status(request: Request, settings_file: SettingsStore) -> T
         capability_status = "stopped"
 
     return TunnelStatusResponse(
+        service_needs_password=needs_password,
         running=tunnel_status.running,
         public_url=tunnel_status.public_url,
         public_urls=tunnel_status.public_urls,
@@ -284,6 +301,8 @@ async def configure_tunnel_service(
     enabled: bool,
     settings_file: SettingsStore,
     current_user: Authed,
+    db: DbSession,
+    password: HostPassword = None,
 ) -> TunnelStartResponse:
     """Enable/disable auto-start service (admin only)."""
     settings = load(settings_file)
@@ -303,6 +322,12 @@ async def configure_tunnel_service(
     except SecretError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
 
+    elevation = None
+    if servicefiles.needs_sudo() and (
+        enabled or await asyncio.to_thread(provider.disable_needs_root)
+    ):
+        elevation = await host_password(request, db, current_user.user.username, password)
+
     # Persist the auto-start flag synchronously so the PUT response reflects it
     # (the provider's configure_service runs in a background job).
     settings.tunnel_auto_start = enabled
@@ -312,9 +337,10 @@ async def configure_tunnel_service(
 
     async def service_job(job: Job) -> None:
         try:
-            await provider.configure_service(
-                job, enabled, ports=ports, provider_config=provider_config
-            )
+            with netshare.elevated(elevation):
+                await provider.configure_service(
+                    job, enabled, ports=ports, provider_config=provider_config
+                )
             await job.log(f"Auto-start service {'enabled' if enabled else 'disabled'}")
         except Exception as e:
             await job.log(f"Service config failed: {e}")

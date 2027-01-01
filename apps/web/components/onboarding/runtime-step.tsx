@@ -15,6 +15,7 @@ import { Spinner } from "@workspace/ui/components/spinner"
 import { toast } from "@workspace/ui/components/toast"
 
 import { useCapabilities, useCapability } from "@/components/capabilities-provider"
+import { useHostPassword } from "@/components/host-password-provider"
 import { JobDialog } from "@/components/job-dialog"
 import { StepCard } from "@/components/onboarding/step-card"
 import { useApi } from "@/hooks/use-api"
@@ -32,19 +33,37 @@ export function RuntimeStep({ onNext }: { onNext: () => void }) {
   const [busy, setBusy] = React.useState(false)
   const ready = capability?.status === "ready"
   const canStart = capability?.actions.includes("start")
+  const { ask, remember, forget } = useHostPassword()
 
   async function run(
     path: "/api/containers/runtime/install" | "/api/containers/runtime/start",
     failed: string
   ) {
+    const install = path === "/api/containers/runtime/install"
+    const needsPassword = install
+      ? selected?.needs_password
+      : capability?.elevation === "password"
+    let password: string | null = null
+    if (needsPassword) {
+      password = await ask(
+        install
+          ? t("runtime.install", { name: selected?.label ?? "" })
+          : t("runtime.start", { provider: capability?.provider ?? "" })
+      )
+      if (!password) return
+    }
     setBusy(true)
-    const { data, error } =
-      path === "/api/containers/runtime/install"
-        ? await api.POST(path, { body: { id: chosen ?? "" } })
-        : await api.POST(path)
+    const { data, error } = install
+      ? await api.POST(path, { body: { id: chosen ?? "", password } })
+      : await api.POST(path, { body: { password } })
     setBusy(false)
+    if (password) {
+      if (data) remember(password)
+      else forget()
+    }
     if (data) setJob(data)
-    else toast.add({ type: "error", title: failed, description: errorMessage(error) })
+    else
+      toast.add({ type: "error", title: failed, description: errorMessage(error) })
   }
 
   const finished = React.useCallback(

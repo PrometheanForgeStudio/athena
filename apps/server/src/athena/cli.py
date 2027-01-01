@@ -166,6 +166,16 @@ def _openapi(args: argparse.Namespace) -> int:
     return 0
 
 
+def _group_exists(name: str) -> bool:
+    try:
+        import grp
+
+        grp.getgrnam(name)
+    except (ImportError, KeyError):  # no `grp` on Windows (dry runs in tests)
+        return False
+    return True
+
+
 def _service(args: argparse.Namespace) -> int:
     from athena.install_ownership import lock_code_dir
     from athena.service import ServiceSpec, build_install, build_status, build_uninstall, execute
@@ -200,7 +210,8 @@ def _service(args: argparse.Namespace) -> int:
                 _grp = __import__("grp")
                 _pw = pwd.getpwnam(user)
                 group = _grp.getgrgid(_pw.pw_gid).gr_name
-            supplementary = ("docker",) if user else ()
+            # Naming a group that doesn't exist keeps the service from starting at all.
+            supplementary = ("docker",) if user and _group_exists("docker") else ()
             # Record the installing user so a root Athena can drop the terminal and
             # chown data to them.
             if sys.platform.startswith("linux") and user:

@@ -12,7 +12,7 @@ from conftest import make_app, signed_in
 from fake_probe import FakeProbe
 from fastapi.testclient import TestClient
 
-from athena.files import netshare
+from athena.files import netshare, smb
 from athena.files.netshare import Elevation, ElevationDenied, ShareReloadFailed
 from athena.platform.capabilities import CapabilityManifest
 from athena.platform.detect import detect
@@ -47,6 +47,67 @@ exec "$@"
     _tool(bin_dir, "sharing", f'echo "sharing $*" >> {log}\n')
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     return log
+
+
+@posix
+def test_linux_as_a_normal_user_saves_the_share_through_sudo(
+    fake_host: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The service isn't root, so writing smb.conf directly is a permission error."""
+    _tool(tmp_path / "bin", "systemctl", f'echo "systemctl $*" >> {fake_host}\n')
+    etc = tmp_path / "etc"
+    etc.mkdir()
+    conf = etc / "smb.conf"
+    conf.write_text("[global]\n", encoding="utf-8")
+    conf.chmod(0o640)
+    for fn in (smb.create_share, smb.remove_share):
+        monkeypatch.setitem(fn.__kwdefaults__, "conf", conf)
+    probe = FakeProbe(binaries={"smbd": "/usr/sbin/smbd"})
+    store = CapabilityStore(detector=lambda: detect(probe))
+    with TestClient(make_app(tmp_path, store=store)) as client:
+        signed_in(client)
+        (tmp_path / "media").mkdir()
+        body = {"name": "Media", "path": str(tmp_path / "media")}
+        location = client.post("/api/files/locations", json=body).json()["id"]
+        share = {"location": location, "name": "media"}
+
+        res = client.post("/api/shares/smb", json=share)
+        assert res.status_code == 403 and "password" in res.json()["detail"]
+        assert not fake_host.exists()
+
+        res = client.post("/api/shares/smb", json=share, headers={"X-Host-Password": PASSWORD})
+        assert res.status_code == 201, res.text
+        assert "[media]" in conf.read_text(encoding="utf-8")
+        assert stat.S_IMODE(conf.stat().st_mode) == 0o640  # not widened
+        calls = fake_host.read_text(encoding="utf-8")
+        assert "sudo: install -m 640 " in calls
+        assert "sudo: systemctl reload smbd" in calls
+        assert PASSWORD not in calls
+
+        res = client.delete(
+            f"/api/shares/smb/{res.json()['id']}", headers={"X-Host-Password": PASSWORD}
+        )
+        assert res.status_code == 204, res.text
+        assert "[media]" not in conf.read_text(encoding="utf-8")
+
+
+@posix
+def test_wrong_host_passwords_on_shares_are_throttled(fake_host: Path, tmp_path: Path) -> None:
+    with TestClient(make_app(tmp_path, store=_macos_store())) as client:
+        signed_in(client)
+        (tmp_path / "media").mkdir()
+        body = {"name": "Media", "path": str(tmp_path / "media")}
+        location = client.post("/api/files/locations", json=body).json()["id"]
+
+        def create(kind: str, password: str) -> int:
+            share = {"location": location, "name": "media", "clients": ["192.168.1.0/24"]}
+            headers = {"X-Host-Password": password}
+            return client.post(f"/api/shares/{kind}", json=share, headers=headers).status_code
+
+        assert [create("smb", "wrong") for _ in range(5)] == [403] * 5
+        assert create("smb", "wrong") == 429
+        assert create("smb", PASSWORD) == 429  # locked out, right or wrong
+        assert not fake_host.exists()
 
 
 def _macos_store() -> CapabilityStore:

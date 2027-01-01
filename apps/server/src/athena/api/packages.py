@@ -14,6 +14,8 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request, Response, st
 from pydantic import BaseModel, Field
 
 from athena import audit
+from athena.api.elevation import host_password
+from athena.api.netshares import HostPassword
 from athena.auth.deps import AdminUser, Authed, DbSession
 from athena.jobs import Job, JobManager, JobOut, run_or_fail
 from athena.packages import MANAGERS, bootstrap, http
@@ -130,7 +132,7 @@ async def _manager(request: Request, manager: str) -> PackageManager:
 
 
 async def _change_manager(
-    request: Request, manager: str, password: str | None
+    request: Request, manager: str, password: str | None, user: Authed, db: DbSession
 ) -> tuple[PackageManager, str | None]:
     """The manager for an action that changes the host, and the password to run it with
     (`None` when Athena already has the rights)."""
@@ -138,8 +140,7 @@ async def _change_manager(
     cap = next(c for c in await _capabilities(request) if c.id == f"packages.{manager}")
     if cap.available:
         return pm, None
-    if not password:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Enter your computer's password to continue")
+    await host_password(request, db, user.user.username, password)
     return pm, password
 
 
@@ -226,6 +227,8 @@ async def install_manager(
         password = bootstrap.password_for(probe, inst, body.password)
     except PackageError as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+    if password:
+        await host_password(request, db, user.user.username, password)
 
     busy: dict[str, str] = request.app.state.package_jobs
     jobs: JobManager = request.app.state.jobs
@@ -261,7 +264,7 @@ async def list_sources(manager: ManagerId, request: Request) -> list[PackageSour
 async def add_source(
     manager: ManagerId, body: SourceIn, request: Request, user: AdminUser, db: DbSession
 ) -> JobOut:
-    pm, password = await _change_manager(request, manager, body.password)
+    pm, password = await _change_manager(request, manager, body.password, user, db)
     if not getattr(pm, "supports_sources", False):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"{pm.label} has no sources")
     try:
@@ -275,9 +278,15 @@ async def add_source(
     if current and (running := jobs.get(current)) and running.status == "running":
         raise HTTPException(status.HTTP_409_CONFLICT, f"Busy: {running.title}. Wait for it.")
 
+    command, stdin = list(argv), None
+    if password:
+        command, stdin = ["sudo", "-S", "-k", "-p", "", *argv], password + "\n"
+
     async def run(job: Job) -> None:
         try:
-            await run_or_fail(job, argv, env=pm.env, password=password)
+            await run_or_fail(
+                job, resolve(command), f"{pm.label} sources", env=command_env(pm.env), stdin=stdin
+            )
         finally:
             busy.pop(key, None)
 
@@ -298,9 +307,9 @@ async def remove_source(
     request: Request,
     user: AdminUser,
     db: DbSession,
-    password: str | None = Query(default=None),
+    password: HostPassword = None,
 ) -> JobOut:
-    pm, pwd = await _change_manager(request, manager, password)
+    pm, pwd = await _change_manager(request, manager, password, user, db)
     if not getattr(pm, "supports_sources", False):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"{pm.label} has no sources")
     try:
@@ -314,9 +323,15 @@ async def remove_source(
     if current and (running := jobs.get(current)) and running.status == "running":
         raise HTTPException(status.HTTP_409_CONFLICT, f"Busy: {running.title}. Wait for it.")
 
+    command, stdin = list(argv), None
+    if pwd:
+        command, stdin = ["sudo", "-S", "-k", "-p", "", *argv], pwd + "\n"
+
     async def run(job: Job) -> None:
         try:
-            await run_or_fail(job, argv, env=pm.env, password=pwd)
+            await run_or_fail(
+                job, resolve(command), f"{pm.label} sources", env=command_env(pm.env), stdin=stdin
+            )
         finally:
             busy.pop(key, None)
 
@@ -478,7 +493,7 @@ def _start(
 async def install(
     manager: ManagerId, body: InstallIn, request: Request, user: Authed, db: DbSession
 ) -> JobOut:
-    pm, password = await _change_manager(request, manager, body.password)
+    pm, password = await _change_manager(request, manager, body.password, user, db)
     argv = pm.install_argv(body.name, body.source)
     title = f"Install {body.name}"
     return _start(request, pm, "install", argv, title, user, db, body.name, password)
@@ -490,7 +505,7 @@ async def install(
 async def uninstall(
     manager: ManagerId, body: NameIn, request: Request, user: Authed, db: DbSession
 ) -> JobOut:
-    pm, password = await _change_manager(request, manager, body.password)
+    pm, password = await _change_manager(request, manager, body.password, user, db)
     argv = pm.uninstall_argv(body.name)
     title = f"Uninstall {body.name}"
     return _start(request, pm, "uninstall", argv, title, user, db, body.name, password)
@@ -502,7 +517,7 @@ async def uninstall(
 async def upgrade(
     manager: ManagerId, body: UpgradeIn, request: Request, user: Authed, db: DbSession
 ) -> JobOut:
-    pm, password = await _change_manager(request, manager, body.password)
+    pm, password = await _change_manager(request, manager, body.password, user, db)
     if body.name and not pm.can_upgrade_one:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -525,7 +540,9 @@ async def refresh(
     body: RefreshIn | None = None,
 ) -> JobOut:
     """Update the package lists (apt update, dnf makecache…) so search and upgrades are current."""
-    pm, password = await _change_manager(request, manager, body.password if body else None)
+    pm, password = await _change_manager(
+        request, manager, body.password if body else None, user, db
+    )
     argv = pm.refresh_argv()
     if argv is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{pm.label} has no separate list refresh")

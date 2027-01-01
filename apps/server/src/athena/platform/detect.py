@@ -233,6 +233,46 @@ WINDOWS_PACKAGE_MANAGERS = [
 ]
 
 
+SUDO_BLOCKED = (
+    "Athena can't use sudo here. If it runs as a service, reinstall the service "
+    "(sudo athena service install), then try again."
+)
+
+
+def _sudo_capability(probe: Probe, cap_id: str, label: str, provider: str, detail: str):
+    """`needs_privilege`, asking for the password only where sudo can actually work."""
+    blocked = probe.sudo_blocked()
+    return Capability(
+        id=cap_id,
+        label=label,
+        status="needs_privilege",
+        provider=provider,
+        detail=SUDO_BLOCKED if blocked else detail,
+        elevation=None if blocked else "password",
+    )
+
+
+def _with_start_elevation(cap: Capability, probe: Probe) -> Capability:
+    """On Linux, Docker and Podman are started with `systemctl`, which needs root."""
+    if (
+        probe.os != "linux"
+        or probe.is_root()
+        or "start" not in cap.actions
+        or cap.provider not in ("docker-engine", "podman")
+    ):
+        return cap
+    if cap.provider == "podman":
+        # Its root socket is closed to other users, so starting it wouldn't help Athena.
+        detail = (
+            "Podman is installed, but Athena runs as a normal user and can't reach the "
+            "root Podman socket"
+        )
+        return cap.model_copy(update={"actions": [], "detail": detail})
+    if probe.sudo_blocked():
+        return cap.model_copy(update={"actions": [], "detail": f"{cap.detail}. {SUDO_BLOCKED}"})
+    return cap.model_copy(update={"elevation": "password"})
+
+
 def detect_package_manager(spec: PackageManagerSpec, probe: Probe) -> Capability:
     cap_id = f"packages.{spec.id}"
     path = probe.which(spec.binary) or next((p for p in spec.paths if probe.exists(p)), None)
@@ -240,23 +280,11 @@ def detect_package_manager(spec: PackageManagerSpec, probe: Probe) -> Capability
         return Capability(id=cap_id, label=spec.label, status="missing", provider=spec.id)
     version = probe.run([path, *spec.version_args]).first_line or None
     if probe.os == "linux" and spec.system_wide and not probe.is_root():
-        return Capability(
-            id=cap_id,
-            label=spec.label,
-            status="needs_privilege",
-            provider=spec.id,
-            detail="Athena installs system packages through your password (sudo)",
-            elevation="password",
-        )
+        detail = "Athena installs system packages through your password (sudo)"
+        return _sudo_capability(probe, cap_id, spec.label, spec.id, detail)
     if spec.sudo_password and not probe.is_root():
-        return Capability(
-            id=cap_id,
-            label=spec.label,
-            status="needs_privilege",
-            provider=spec.id,
-            detail=f"{spec.label} installs system-wide: Athena asks for your computer's password",
-            elevation="password",
-        )
+        detail = f"{spec.label} installs system-wide: Athena asks for your computer's password"
+        return _sudo_capability(probe, cap_id, spec.label, spec.id, detail)
     if spec.id == "brew" and probe.is_root():
         return Capability(
             id=cap_id,
@@ -332,11 +360,18 @@ def detect_power(probe: Probe) -> list[Capability]:
 
 def detect_smb(probe: Probe) -> Capability:
     """SMB shares: publish a file location over the network (§4.3). Linux uses the
-    installed Samba server, macOS its built-in `sharing` tool (both need root), Windows the built-in
+    installed Samba server, macOS its built-in `sharing` tool (both need root, or the
+    account's password for sudo), Windows the built-in
     SmbShare cmdlets (needs an administrator)."""
     label = "SMB shares"
     if probe.os == "linux":
         if probe.which("smbd"):
+            if not probe.is_root():
+                detail = (
+                    "Sharing folders over SMB needs administrator rights. "
+                    "Athena asks for your password when you create one."
+                )
+                return _sudo_capability(probe, "shares.smb", label, "samba", detail)
             return Capability(id="shares.smb", label=label, status="ready", provider="samba")
         return Capability(
             id="shares.smb",
@@ -399,13 +434,11 @@ def detect_nfs(probe: Probe) -> Capability:
                 actions=["setup"],
             )
         if not probe.is_root():
-            return Capability(
-                id="shares.nfs",
-                label=label,
-                status="needs_privilege",
-                provider="nfs-kernel-server",
-                detail="Exporting folders over NFS needs Athena to run as root.",
+            detail = (
+                "Exporting folders over NFS needs administrator rights. "
+                "Athena asks for your password when you create one."
             )
+            return _sudo_capability(probe, "shares.nfs", label, "nfs-kernel-server", detail)
         return Capability(
             id="shares.nfs", label=label, status="ready", provider="nfs-kernel-server"
         )
@@ -886,6 +919,12 @@ def detectors_for(probe: Probe) -> list[Detector]:
         "darwin": detect_containers_darwin,
         "windows": detect_containers_windows,
     }[probe.os]
+
+    def startable(p: Probe, detect_engine: Detector = containers) -> Capability:
+        found = detect_engine(p)
+        assert isinstance(found, Capability)
+        return _with_start_elevation(found, p)
+
     managers = {
         "linux": LINUX_PACKAGE_MANAGERS,
         "darwin": DARWIN_PACKAGE_MANAGERS,
@@ -895,7 +934,7 @@ def detectors_for(probe: Probe) -> list[Detector]:
         (lambda p, spec=spec: detect_package_manager(spec, p)) for spec in managers
     ]
     return [
-        containers,
+        startable,
         *package_detectors,
         detect_terminal,
         detect_assistant_shell,

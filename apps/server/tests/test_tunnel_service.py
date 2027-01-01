@@ -1,18 +1,22 @@
 """Auto-start service files: the token lives in a 0600 file, never in the unit/plist/argv."""
 
 import asyncio
+import os
 import stat
 import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from athena.files import netshare
 from athena.tunnel import cloudflare, ngrok, servicefiles
 from athena.tunnel.cloudflare import CloudflareTunnelProvider
 from athena.tunnel.ngrok import NgrokTunnelProvider
+from athena.tunnel.tailscale import TailscaleTunnelProvider
 
 SECRET = "tok-s3cret-123"
 
@@ -53,6 +57,10 @@ def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         code = 1 if cmd[1] in failing else 0
         return subprocess.CompletedProcess(cmd, code, "", "Access is denied" if code else "")
 
+    # Units and what's written where, without touching /etc.
+    written: dict[Path, str] = {}
+    monkeypatch.setattr(netshare, "write_atomic", lambda path, text: written.update({path: text}))
+
     unit = tmp_path / "cloudflared.service"
     monkeypatch.setattr(cloudflare, "_SYSTEMD_UNIT", unit)
 
@@ -65,6 +73,7 @@ def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         "mp": monkeypatch,
         "failing": failing,
         "unit": unit,
+        "written": written,
     }
 
 
@@ -117,14 +126,12 @@ def test_ngrok_launchd_uses_a_private_config_not_a_placeholder(host: dict[str, A
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="systemd units hold POSIX paths")
-def test_ngrok_systemd_unit_has_no_token(host: dict[str, Any], monkeypatch) -> None:
+def test_ngrok_systemd_unit_has_no_token(host: dict[str, Any]) -> None:
     _system(host, "Linux")
-    written: dict[Path, str] = {}
-    monkeypatch.setattr(Path, "write_text", lambda self, text, **kw: written.update({self: text}))
     asyncio.run(
         NgrokTunnelProvider().configure_service(_Job(), True, {"": 8420}, {"auth_token": SECRET})
     )
-    unit = written[Path("/etc/systemd/system/ngrok.service")]
+    unit = host["written"][Path("/etc/systemd/system/ngrok.service")]
     assert "${" not in unit
     assert SECRET not in unit
     assert f"ExecStart=/bin/ngrok http 8420 --config {host['secrets'] / 'ngrok.yml'}" in unit
@@ -188,15 +195,11 @@ def test_cloudflared_refuses_a_quick_tunnel_service(host: dict[str, Any]) -> Non
     assert list(host["secrets"].iterdir()) == []
 
 
-def test_cloudflared_systemd_unit_has_no_missing_config(
-    host: dict[str, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_cloudflared_systemd_unit_has_no_missing_config(host: dict[str, Any]) -> None:
     _system(host, "Linux")
-    written: dict[Path, str] = {}
-    monkeypatch.setattr(Path, "write_text", lambda self, text, **kw: written.update({self: text}))
     config = {"quick_tunnel": False, "tunnel_name": "home", "api_token": SECRET}
     asyncio.run(CloudflareTunnelProvider().configure_service(_Job(), True, {"": 8420}, config))
-    unit = written[host["unit"]]
+    unit = host["written"][host["unit"]]
     assert "/etc/cloudflared" not in unit
     assert SECRET not in unit
     assert "run --token-file" in unit
@@ -246,3 +249,44 @@ def test_cloudflared_windows_disable_ends_the_running_task(host: dict[str, Any])
     host["mp"].setattr(cloudflare.sys, "platform", "win32")
     _service(False)
     assert [c[1] for c in host["calls"]] == ["/Query", "/End", "/Delete"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX users")
+@pytest.mark.parametrize("provider", [CloudflareTunnelProvider, NgrokTunnelProvider])
+def test_a_tunnel_unit_of_a_normal_user_does_not_run_as_root(
+    host: dict[str, Any], provider: type
+) -> None:
+    """The unit runs as the same user as Athena and the tunnel binary it starts."""
+    _system(host, "Linux")
+    host["mp"].setattr(os, "geteuid", lambda: 1000)
+    host["mp"].setattr("pwd.getpwuid", lambda uid: SimpleNamespace(pw_name="alice"))
+    config = {**NAMED, "auth_token": SECRET}
+    asyncio.run(provider().configure_service(_Job(), True, {"": 8420}, config))
+    (unit,) = host["written"].values()
+    assert "User=alice" in unit
+
+
+@pytest.mark.parametrize("verb", ["enable", "restart"])
+def test_ngrok_service_that_fails_says_so(host: dict[str, Any], verb: str) -> None:
+    _system(host, "Linux")
+    host["failing"].add(verb)
+    job = _Job()
+    with pytest.raises(RuntimeError, match="Access is denied"):
+        asyncio.run(NgrokTunnelProvider().configure_service(job, True, {}, {"auth_token": SECRET}))
+    assert not any("Enabled" in line for line in job.lines)
+
+
+@pytest.mark.parametrize("system", ["Linux", "Darwin", "Windows"])
+def test_tailscale_autostart_takes_ports_and_reports_failure(
+    host: dict[str, Any], system: str
+) -> None:
+    """The route passes `ports=`; the old signature took `port` and always failed."""
+    _system(host, system)
+    provider = TailscaleTunnelProvider()
+    asyncio.run(provider.configure_service(_Job(), True, ports={"": 80}, provider_config={}))
+    assert host["calls"]
+    host["failing"].update({"enable", "load", "config"})
+    job = _Job()
+    with pytest.raises(RuntimeError if system == "Linux" else netshare.ShareReloadFailed):
+        asyncio.run(provider.configure_service(job, True, ports={}, provider_config={}))
+    assert job.lines == []

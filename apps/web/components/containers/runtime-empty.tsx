@@ -22,6 +22,7 @@ import {
   type Capability,
   useCapabilities,
 } from "@/components/capabilities-provider"
+import { useHostPassword } from "@/components/host-password-provider"
 import { JobDialog } from "@/components/job-dialog"
 
 type Job = Schemas["JobOut"]
@@ -69,11 +70,25 @@ export function RuntimeEmpty({
   const [starting, setStarting] = React.useState(false)
   const canStart = capability?.actions.includes("start")
   const setup = SETUP[manifest?.os ?? "linux"]
+  const { ask, remember, forget } = useHostPassword()
 
   async function start() {
+    let password: string | null = null
+    if (capability?.elevation === "password") {
+      password = await ask(
+        t("runtime.start", { provider: capability.provider ?? "" })
+      )
+      if (!password) return
+    }
     setStarting(true)
-    const { data, error } = await api.POST("/api/containers/runtime/start")
+    const { data, error } = await api.POST("/api/containers/runtime/start", {
+      body: { password },
+    })
     setStarting(false)
+    if (password) {
+      if (data) remember(password)
+      else forget()
+    }
     if (data) setJob(data)
     else
       toast.add({

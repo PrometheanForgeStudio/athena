@@ -9,11 +9,13 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import urllib.request
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
+from athena.files import netshare
 from athena.tunnel import servicefiles
 from athena.tunnel.base import TunnelConfig, TunnelProvider, TunnelStatus
 from athena.tunnel.process import TunnelProcess, find_binary
@@ -63,6 +65,22 @@ def install_command(system: str | None = None) -> list[str] | None:
     if system == "linux" and snap and hasattr(os, "geteuid") and os.geteuid() == 0:
         return [snap, "install", "ngrok"]
     return None
+
+
+def _run(argv: list[str]) -> None:
+    """Run a service manager command. Raises `RuntimeError` with what it said."""
+    result = subprocess.run(argv, capture_output=True, text=True)
+    if result.returncode != 0:
+        said = (result.stderr or result.stdout or "").strip()
+        raise RuntimeError(f"`{' '.join(argv[:2])}` failed: {said or result.returncode}")
+
+
+_SYSTEMD_UNIT = Path("/etc/systemd/system/ngrok.service")
+_WINDOWS_TASK = "Athena Ngrok Tunnel"
+
+
+def _plist_path() -> Path:
+    return Path.home() / "Library" / "LaunchAgents" / "com.athena.tunnel.ngrok.plist"
 
 
 class NgrokTunnelProvider(TunnelProvider):
@@ -210,6 +228,17 @@ class NgrokTunnelProvider(TunnelProvider):
         await job.log(f"Installing ngrok with {Path(argv[0]).stem}")
         await run_or_fail(job, argv, "Installing ngrok")
 
+    def service_installed(self) -> bool:
+        if sys.platform == "win32":
+            query = ["schtasks", "/Query", "/TN", _WINDOWS_TASK]
+            return subprocess.run(query, capture_output=True).returncode == 0
+        if sys.platform == "darwin":
+            return _plist_path().exists()
+        try:  # only the unit Athena wrote: `ngrok service install` uses the same name
+            return "Description=Ngrok Tunnel" in _SYSTEMD_UNIT.read_text(encoding="utf-8")
+        except OSError:
+            return False
+
     async def configure_service(
         self,
         job: Any,
@@ -259,26 +288,25 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart={shlex.join(argv)}
+{servicefiles.unit_user_line()}ExecStart={shlex.join(argv)}
 Restart=on-failure
 RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
 """
-        service_path = Path("/etc/systemd/system/ngrok.service")
         if enabled:
-            service_path.write_text(service_content)
-            subprocess.run(["systemctl", "daemon-reload"], check=False)
-            subprocess.run(["systemctl", "enable", "ngrok"], check=False)
-            subprocess.run(["systemctl", "start", "ngrok"], check=False)
+            netshare.write_atomic(_SYSTEMD_UNIT, service_content)
+            netshare.systemctl("daemon-reload")
+            netshare.systemctl("enable", "ngrok")
+            netshare.systemctl("restart", "ngrok")  # it may hold an old token
             await job.log("Enabled ngrok systemd service")
         else:
-            subprocess.run(["systemctl", "stop", "ngrok"], check=False)
-            subprocess.run(["systemctl", "disable", "ngrok"], check=False)
-            if service_path.exists():
-                service_path.unlink()
-            subprocess.run(["systemctl", "daemon-reload"], check=False)
+            if _SYSTEMD_UNIT.exists():
+                netshare.systemctl("stop", "ngrok")
+                netshare.systemctl("disable", "ngrok")
+                netshare.remove_file(_SYSTEMD_UNIT)
+                netshare.systemctl("daemon-reload")
             await job.log("Disabled ngrok systemd service")
 
     async def _configure_launchd(self, job: Any, enabled: bool, argv: list[str]) -> None:
@@ -301,11 +329,11 @@ WantedBy=multi-user.target
 </dict>
 </plist>
 """
-        plist_path = Path.home() / "Library" / "LaunchAgents" / "com.athena.tunnel.ngrok.plist"
+        plist_path = _plist_path()
         if enabled:
             plist_path.parent.mkdir(parents=True, exist_ok=True)
             plist_path.write_text(plist_content)
-            subprocess.run(["launchctl", "load", str(plist_path)], check=False)
+            _run(["launchctl", "load", str(plist_path)])
             await job.log("Enabled ngrok launchd agent")
         else:
             subprocess.run(["launchctl", "unload", str(plist_path)], check=False)
@@ -320,7 +348,7 @@ WantedBy=multi-user.target
                 "schtasks",
                 "/Create",
                 "/TN",
-                "Athena Ngrok Tunnel",
+                _WINDOWS_TASK,
                 "/TR",
                 servicefiles.windows_command(argv),
                 "/SC",
@@ -329,11 +357,10 @@ WantedBy=multi-user.target
                 "HIGHEST",
                 "/F",
             ]
-            subprocess.run(cmd, check=False)
+            _run(cmd)
             await job.log("Enabled ngrok Windows scheduled task")
         else:
-            subprocess.run(
-                ["schtasks", "/Delete", "/TN", "Athena Ngrok Tunnel", "/F"],
-                check=False,
-            )
+            query = ["schtasks", "/Query", "/TN", _WINDOWS_TASK]
+            if subprocess.run(query, capture_output=True).returncode == 0:
+                _run(["schtasks", "/Delete", "/TN", _WINDOWS_TASK, "/F"])
             await job.log("Disabled ngrok Windows scheduled task")
