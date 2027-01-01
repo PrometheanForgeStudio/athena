@@ -210,7 +210,7 @@ class TailscaleTunnelProvider(TunnelProvider):
         self,
         job: Any,
         enabled: bool,
-        port: int = 80,
+        ports: dict[str, int] | None = None,
         provider_config: dict | None = None,
     ) -> None:
         """Configure auto-start. Tailscale runs as a system daemon (tailscaled)."""
