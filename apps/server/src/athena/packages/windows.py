@@ -106,6 +106,9 @@ def parse_winget_show(text: str, name: str) -> PackageDetails:
     )
 
 
+WINGET_RETRY_SECONDS = 1.0
+
+
 class Winget(PackageManager):
     id = "winget"
     supports_sources = True
@@ -115,6 +118,12 @@ class Winget(PackageManager):
 
     async def _read(self, argv: list[str], what: str) -> str:
         result = await self._run(argv, self.env)
+        # winget sometimes fails with an internal error and works right after (seen when
+        # the Packages page runs several reads at once): try once more. -1 is our own
+        # "didn't start or timed out", not worth waiting for twice.
+        if result.code not in (0, -1) and _WINGET_NONE not in result.stdout:
+            await asyncio.sleep(WINGET_RETRY_SECONDS)
+            result = await self._run(argv, self.env)
         # winget exits non-zero when nothing matches; that's an empty list, not an error.
         if result.code != 0 and _WINGET_NONE not in result.stdout:
             raise PackageError(f"{what} failed: exit code {result.code}")

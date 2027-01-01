@@ -354,3 +354,4 @@ When you finish something, add one short bullet to the end of this file (what, t
 - E2E feature scripts (`scripts/e2e/test_*.py`) rewritten and run in E2E; code editor textboxes got their accessible name; Homebrew reads no longer auto-update.
 - Fixed failing tests on `main`; double-check answers, Windows `@uid` and the Chocolatey sources 404 fixed.
 - "My files" folders are private (0700) instead of open to every OS account; existing ones are repaired at startup.
+- A failed WinGet read is retried once (it failed intermittently with an internal error).
