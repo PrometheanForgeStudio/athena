@@ -163,6 +163,11 @@ export function downloadUrl(
     : `/api/files/download?${q}`
 }
 
+/** URL of a selection prepared with POST /api/files/zip. */
+export function zipUrl(token: string): string {
+  return `/api/files/zip/${encodeURIComponent(token)}`
+}
+
 /** Address bar URL for a folder in the file manager (?loc= or ?remote=). */
 export function folderHref(source: Source, path: string): string {
   const q = new URLSearchParams(

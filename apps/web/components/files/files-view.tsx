@@ -115,6 +115,7 @@ import {
   type Source,
   sourceFromKey,
   sourceKey,
+  zipUrl,
 } from "@/components/files/file-utils"
 import { LocationsDialog } from "@/components/files/locations-dialog"
 import { ShareDialog, type ShareTarget } from "@/components/files/share-dialog"
@@ -460,6 +461,26 @@ export function FilesView() {
         description: failed.error,
       })
     }
+  }
+
+  async function downloadZip(paths: string[]) {
+    const { data, error } = await api.POST("/api/files/zip", {
+      body: { location: locId, paths },
+    })
+    if (!data) {
+      // The folder may have changed under the selection.
+      void load()
+      toast.add({
+        type: "error",
+        title: t("view.downloadFailed"),
+        description: errorMessage(error),
+      })
+      return
+    }
+    const link = document.createElement("a")
+    link.href = zipUrl(data.token)
+    link.download = ""
+    link.click()
   }
 
   async function startTransfer(start: TransferStart) {
@@ -839,6 +860,16 @@ export function FilesView() {
               >
                 <DownloadIcon />
                 {t("view.download")}
+              </Button>
+            ) : null}
+            {chosen.length > 1 && !onRemote ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void downloadZip(chosen.map((e) => e.path))}
+              >
+                <DownloadIcon />
+                {t("view.downloadZip")}
               </Button>
             ) : null}
             <Button

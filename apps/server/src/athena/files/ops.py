@@ -284,39 +284,58 @@ class _Sink(io.RawIOBase):
 
 
 def zip_folder(root: Path, folder: Path, base: str) -> Iterator[bytes]:
-    """A zip of `folder`, streamed as it's built. Files are stored, not compressed: most
-    large files (media, archives) are compressed already, and this keeps it fast.
+    """A zip of `folder` under the name `base`, streamed as it's built."""
+    return zip_items(root, [(base, folder)])
+
+
+def zip_items(root: Path, items: list[tuple[str, Path]]) -> Iterator[bytes]:
+    """A zip of files and folders, each under its given name, streamed as it's built.
+    Files are stored, not compressed: most large files (media, archives) are compressed
+    already, and this keeps it fast.
 
     Links are followed only when they stay inside the location; unreadable files are
     skipped.
     """
     sink = _Sink()
     with zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_STORED) as zf:
-        for dirpath, dirnames, filenames in os.walk(folder, followlinks=False):
-            current = Path(dirpath)
-            dirnames[:] = [
-                d
-                for d in dirnames
-                if not (current / d).is_symlink() and not is_protected(current / d)
-            ]
-            arc_dir = Path(base, current.relative_to(folder))
-            if not filenames and not dirnames:
-                zf.writestr(arc_dir.as_posix() + "/", b"")
-            for name in filenames:
-                if name.startswith(UPLOAD_PREFIX):
-                    continue
-                path = current / name
-                try:
-                    real = path.resolve()
-                    if not inside(root, real) or not real.is_file() or is_protected(real):
-                        continue
-                    info = zipfile.ZipInfo.from_file(real, (arc_dir / name).as_posix())
-                    with real.open("rb") as src, zf.open(info, "w") as dst:
-                        while chunk := src.read(CHUNK):
-                            dst.write(chunk)
-                            if data := sink.take():
-                                yield data
-                except OSError as exc:
-                    log.warning("zip: skipping %s: %s", path, exc)
+        for name, item in items:
+            if item.is_dir():
+                yield from _add_folder(zf, sink, root, item, name)
+            else:
+                yield from _add_file(zf, sink, root, item, name)
     if data := sink.take():
         yield data
+
+
+def _add_folder(
+    zf: zipfile.ZipFile, sink: _Sink, root: Path, folder: Path, base: str
+) -> Iterator[bytes]:
+    for dirpath, dirnames, filenames in os.walk(folder, followlinks=False):
+        current = Path(dirpath)
+        dirnames[:] = [
+            d for d in dirnames if not (current / d).is_symlink() and not is_protected(current / d)
+        ]
+        arc_dir = Path(base, current.relative_to(folder))
+        if not filenames and not dirnames:
+            zf.writestr(arc_dir.as_posix() + "/", b"")
+        for name in filenames:
+            if not name.startswith(UPLOAD_PREFIX):
+                yield from _add_file(zf, sink, root, current / name, (arc_dir / name).as_posix())
+
+
+def _add_file(
+    zf: zipfile.ZipFile, sink: _Sink, root: Path, path: Path, arc_name: str
+) -> Iterator[bytes]:
+    try:
+        real = path.resolve()
+        if not inside(root, real) or not real.is_file() or is_protected(real):
+            return
+        # Not strict: a file dated before 1980 would otherwise break the whole download.
+        info = zipfile.ZipInfo.from_file(real, arc_name, strict_timestamps=False)
+        with real.open("rb") as src, zf.open(info, "w") as dst:
+            while chunk := src.read(CHUNK):
+                dst.write(chunk)
+                if data := sink.take():
+                    yield data
+    except OSError as exc:
+        log.warning("zip: skipping %s: %s", path, exc)

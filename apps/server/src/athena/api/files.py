@@ -9,7 +9,7 @@ import asyncio
 import os
 import re
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
@@ -27,13 +27,17 @@ from athena.files.paths import (
     BadPath,
     Conflict,
     FileError,
+    Forbidden,
+    NotFound,
     available_name,
     check_new_name,
     existing_entry,
     protect,
     resolve,
     root_of,
+    split,
 )
+from athena.files.zips import ZipTickets
 from athena.jobs import Job, JobManager, JobOut
 
 router = APIRouter(prefix="/files", tags=["files"])
@@ -137,6 +141,17 @@ class DeleteIn(BaseModel):
     paths: Paths
     permanent: bool = False
     """Delete instead of moving to the trash."""
+
+
+class ZipIn(BaseModel):
+    location: int
+    paths: Paths
+    """Files and folders that are all in the same folder."""
+
+
+class ZipOut(BaseModel):
+    token: str
+    """Download with GET /api/files/zip/{token} within a minute."""
 
 
 class ItemError(BaseModel):
@@ -334,14 +349,7 @@ def file_response(root: Path, target: Path, root_name: str, inline: bool) -> Res
     when it's `root` itself). Shared with the public share links."""
     if target.is_dir():
         base = target.name if target != root else root_name
-        return StreamingResponse(
-            ops.zip_folder(root, target, base),
-            media_type="application/zip",
-            headers={
-                "Content-Disposition": _disposition("attachment", f"{base}.zip"),
-                **SAFE_HEADERS,
-            },
-        )
+        return _zip_response(ops.zip_folder(root, target, base), base)
     if not target.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That file doesn't exist")
     media = INLINE_TYPES.get(target.suffix.lower())
@@ -351,6 +359,71 @@ def file_response(root: Path, target: Path, root_name: str, inline: bool) -> Res
         media_type=media if show else "application/octet-stream",
         headers={
             "Content-Disposition": _disposition("inline" if show else "attachment", target.name),
+            **SAFE_HEADERS,
+        },
+    )
+
+
+def _selected(root: Path, paths: tuple[str, ...]) -> list[tuple[str, Path]]:
+    """Each selected item as (name in the zip, real path). Items must be siblings, so
+    names can't clash. Links that lead outside the location are left out."""
+    items: dict[str, Path] = {}
+    parents: set[tuple[str, ...]] = set()
+    for rel in paths:
+        parts = split(rel)
+        if not parts:
+            raise BadPath("This can't be done to the location itself")
+        parents.add(tuple(parts[:-1]))
+        if len(parents) > 1:
+            raise BadPath("The items must be in the same folder")
+        try:
+            real = resolve(root, rel)
+        except Forbidden:
+            continue
+        if not real.exists():
+            raise NotFound(f"Not found: {rel}")
+        items[parts[-1]] = real
+    if not items:
+        raise Forbidden("None of these items can be downloaded")
+    return list(items.items())
+
+
+@router.post("/zip", operation_id="prepareZipDownload")
+async def prepare_zip(body: ZipIn, request: Request, db: DbSession, user: Authed) -> ZipOut:
+    """Check a selection of files and folders and hand out a token to download it."""
+    _, root = _location(db, body.location, user.user)
+    await _run(lambda: _selected(root, tuple(body.paths)))
+    assert user.user.id is not None
+    tickets: ZipTickets = request.app.state.zip_tickets
+    return ZipOut(token=tickets.add(user.user.id, body.location, body.paths))
+
+
+@router.get(
+    "/zip/{token}",
+    operation_id="downloadZip",
+    response_class=Response,
+    responses={200: {"content": {"application/zip": {}}}},
+)
+async def download_zip(token: str, request: Request, db: DbSession, user: Authed) -> Response:
+    """The selection as one streamed zip, named after the folder it's in."""
+    assert user.user.id is not None
+    tickets: ZipTickets = request.app.state.zip_tickets
+    selection = tickets.get(token, user.user.id)
+    if selection is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That download expired; start it again")
+    loc, root = _location(db, selection.location, user.user)
+    items = await _run(lambda: _selected(root, selection.paths))
+    folder = split(selection.paths[0])[:-1]
+    base = folder[-1] if folder else loc.name
+    return _zip_response(ops.zip_items(root, items), base)
+
+
+def _zip_response(content: Iterator[bytes], base: str) -> StreamingResponse:
+    return StreamingResponse(
+        content,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": _disposition("attachment", f"{base}.zip"),
             **SAFE_HEADERS,
         },
     )

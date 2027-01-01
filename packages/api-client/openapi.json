@@ -5519,6 +5519,87 @@
         }
       }
     },
+    "/api/files/zip": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Prepare Zip",
+        "description": "Check a selection of files and folders and hand out a token to download it.",
+        "operationId": "prepareZipDownload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZipIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZipOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/files/zip/{token}": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Download Zip",
+        "description": "The selection as one streamed zip, named after the folder it's in.",
+        "operationId": "downloadZip",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/files/folder": {
       "post": {
         "tags": [
@@ -20429,6 +20510,44 @@
           "status"
         ],
         "title": "WebhookOut"
+      },
+      "ZipIn": {
+        "properties": {
+          "location": {
+            "type": "integer",
+            "title": "Location"
+          },
+          "paths": {
+            "items": {
+              "type": "string",
+              "maxLength": 4096,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Paths"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "paths"
+        ],
+        "title": "ZipIn"
+      },
+      "ZipOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "ZipOut"
       },
       "athena__api__packages__InstallIn": {
         "properties": {

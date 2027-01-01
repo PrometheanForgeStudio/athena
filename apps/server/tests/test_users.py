@@ -44,6 +44,8 @@ USER_OPERATIONS = {
     "deleteFiles",
     "transferFiles",
     "downloadFile",
+    "prepareZipDownload",
+    "downloadZip",
     "uploadChunk",
     "cancelUpload",
     "listShares",
