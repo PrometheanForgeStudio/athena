@@ -10,6 +10,21 @@ import platform
 from pathlib import Path
 
 
+def needs_sudo() -> bool:
+    """Whether changing a system service takes the admin's password: Linux, not root."""
+    geteuid = getattr(os, "geteuid", None)
+    return platform.system().lower() == "linux" and bool(geteuid and geteuid() != 0)
+
+
+def unit_user_line() -> str:
+    """The `User=` of a tunnel unit: the tunnel needs no more rights than Athena has."""
+    if not needs_sudo():
+        return ""
+    import pwd
+
+    return f"User={pwd.getpwuid(os.geteuid()).pw_name}\n"
+
+
 def private_dir() -> Path:
     """Where the service reads its secret files; created owner-only on Unix."""
     system = platform.system().lower()
@@ -19,7 +34,8 @@ def private_dir() -> Path:
     elif system == "darwin":
         path = Path.home() / "Library" / "Application Support" / "Athena"
     else:
-        path = Path("/etc/athena")
+        # A normal user can't write /etc, and its service runs as that user anyway.
+        path = Path("/etc/athena") if not needs_sudo() else Path.home() / ".config" / "athena"
     path.mkdir(parents=True, exist_ok=True)
     if system != "windows":
         path.chmod(0o700)

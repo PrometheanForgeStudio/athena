@@ -87,7 +87,7 @@ Fixtures (`tests/fixtures/packages/`, README says how each was captured): brew, 
 
 | OS | Athena runs as | Privileged ops |
 |---|---|---|
-| Linux | A systemd service running as the installing user (a manual `sudo athena serve` is root) | `sudo -S` with the host password, per request (system packages, SMB shares). Services installed before this need reinstalling (`sudo athena update` or the installer does it) |
+| Linux | A systemd service running as the installing user (a manual `sudo athena serve` is root) | `sudo -S` with the host password, per request (system packages, SMB and NFS shares, container runtime start and install, tunnel auto-start). The unit names the `docker` group only if it exists, so reinstall the service after installing Docker. Services installed before this need reinstalling (`sudo athena update` or the installer does it) |
 | macOS | The logged-in user, as a launchd agent | Not needed: brew refuses to run as root and Colima is per-user |
 | Windows | The logged-in user, through a Scheduled Task at logon | winget/scoop are per-user. Machine-wide installs raise UAC on the desktop, and the UI warns about that |
 

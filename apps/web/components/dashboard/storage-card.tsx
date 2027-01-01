@@ -107,9 +107,9 @@ export function StorageCard() {
   const smbReady = canCreateShare(
     manifest?.capabilities.find((c) => c.id === "shares.smb")
   )
-  const nfsReady =
-    manifest?.capabilities.find((c) => c.id === "shares.nfs")?.status ===
-    "ready"
+  const nfsReady = canCreateShare(
+    manifest?.capabilities.find((c) => c.id === "shares.nfs")
+  )
 
   React.useEffect(() => {
     void api.GET("/api/files/locations").then(({ data }) => {

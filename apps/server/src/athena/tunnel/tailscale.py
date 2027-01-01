@@ -10,6 +10,7 @@ import subprocess
 import urllib.request
 from typing import Any
 
+from athena.files import netshare
 from athena.platform.detect import tailscale_paths
 from athena.platform.probe import current_os
 from athena.tunnel.base import TunnelConfig, TunnelProvider, TunnelStatus
@@ -82,6 +83,16 @@ def _funnel_url() -> str | None:
     if result.returncode != 0 or not result.stdout.strip():
         return None
     return funnel_url_from(json.loads(result.stdout))
+
+
+def _net_service(verb: str, wanted: str) -> None:
+    """`net start|stop Tailscale`, which also fails when the service is already there."""
+    try:
+        netshare.run_command(["net", verb, "Tailscale"], f"{verb} the Tailscale service")
+    except netshare.ShareReloadFailed:
+        query = subprocess.run(["sc", "query", "Tailscale"], capture_output=True, text=True)
+        if wanted not in query.stdout:
+            raise
 
 
 class TailscaleTunnelProvider(TunnelProvider):
@@ -206,6 +217,11 @@ class TailscaleTunnelProvider(TunnelProvider):
         else:
             await job.log("Tailscale installed. Run `tailscale up` to sign in.")
 
+    def disable_needs_root(self) -> bool:
+        """`tailscaled` is a system daemon. It isn't Athena's to remove (`service_installed`
+        stays False, so switching provider leaves it running)."""
+        return True
+
     async def configure_service(
         self,
         job: Any,
@@ -213,43 +229,29 @@ class TailscaleTunnelProvider(TunnelProvider):
         ports: dict[str, int] | None = None,
         provider_config: dict | None = None,
     ) -> None:
-        """Configure auto-start. Tailscale runs as a system daemon (tailscaled)."""
+        """Configure auto-start. Tailscale runs as a system daemon (tailscaled). Raises when
+        the service manager refuses."""
         import platform
 
         system = platform.system().lower()
+        state = "Enabled" if enabled else "Disabled"
 
         if system == "linux":
-            if enabled:
-                subprocess.run(["systemctl", "enable", "--now", "tailscaled"], check=False)
-                await job.log("Enabled tailscaled systemd service")
-            else:
-                subprocess.run(["systemctl", "disable", "tailscaled"], check=False)
-                await job.log("Disabled tailscaled systemd service")
+            args = ["enable", "--now"] if enabled else ["disable"]
+            netshare.systemctl(*args, "tailscaled")
+            await job.log(f"{state} tailscaled systemd service")
         elif system == "darwin":
             # macOS: tailscale runs as a launch daemon installed by the pkg
-            if enabled:
-                subprocess.run(
-                    ["launchctl", "load", "/Library/LaunchDaemons/com.tailscale.tailscaled.plist"],
-                    check=False,
-                )
-                await job.log("Enabled tailscaled launchd daemon")
-            else:
-                subprocess.run(
-                    [
-                        "launchctl",
-                        "unload",
-                        "/Library/LaunchDaemons/com.tailscale.tailscaled.plist",
-                    ],
-                    check=False,
-                )
-                await job.log("Disabled tailscaled launchd daemon")
+            plist = "/Library/LaunchDaemons/com.tailscale.tailscaled.plist"
+            netshare.run_command(
+                ["launchctl", "load" if enabled else "unload", plist], "change tailscaled"
+            )
+            await job.log(f"{state} tailscaled launchd daemon")
         elif system == "windows":
             # Windows: Tailscale runs as a service
-            if enabled:
-                subprocess.run(["sc", "config", "Tailscale", "start=", "auto"], check=False)
-                subprocess.run(["net", "start", "Tailscale"], check=False)
-                await job.log("Enabled Tailscale Windows service")
-            else:
-                subprocess.run(["net", "stop", "Tailscale"], check=False)
-                subprocess.run(["sc", "config", "Tailscale", "start=", "demand"], check=False)
-                await job.log("Disabled Tailscale Windows service")
+            start = "auto" if enabled else "demand"
+            netshare.run_command(
+                ["sc", "config", "Tailscale", "start=", start], "configure the Tailscale service"
+            )
+            _net_service("start" if enabled else "stop", "RUNNING" if enabled else "STOPPED")
+            await job.log(f"{state} Tailscale Windows service")

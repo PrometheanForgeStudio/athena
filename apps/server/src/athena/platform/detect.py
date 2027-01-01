@@ -252,6 +252,27 @@ def _sudo_capability(probe: Probe, cap_id: str, label: str, provider: str, detai
     )
 
 
+def _with_start_elevation(cap: Capability, probe: Probe) -> Capability:
+    """On Linux, Docker and Podman are started with `systemctl`, which needs root."""
+    if (
+        probe.os != "linux"
+        or probe.is_root()
+        or "start" not in cap.actions
+        or cap.provider not in ("docker-engine", "podman")
+    ):
+        return cap
+    if cap.provider == "podman":
+        # Its root socket is closed to other users, so starting it wouldn't help Athena.
+        detail = (
+            "Podman is installed, but Athena runs as a normal user and can't reach the "
+            "root Podman socket"
+        )
+        return cap.model_copy(update={"actions": [], "detail": detail})
+    if probe.sudo_blocked():
+        return cap.model_copy(update={"actions": [], "detail": f"{cap.detail}. {SUDO_BLOCKED}"})
+    return cap.model_copy(update={"elevation": "password"})
+
+
 def detect_package_manager(spec: PackageManagerSpec, probe: Probe) -> Capability:
     cap_id = f"packages.{spec.id}"
     path = probe.which(spec.binary) or next((p for p in spec.paths if probe.exists(p)), None)
@@ -413,13 +434,11 @@ def detect_nfs(probe: Probe) -> Capability:
                 actions=["setup"],
             )
         if not probe.is_root():
-            return Capability(
-                id="shares.nfs",
-                label=label,
-                status="needs_privilege",
-                provider="nfs-kernel-server",
-                detail="Exporting folders over NFS needs Athena to run as root.",
+            detail = (
+                "Exporting folders over NFS needs administrator rights. "
+                "Athena asks for your password when you create one."
             )
+            return _sudo_capability(probe, "shares.nfs", label, "nfs-kernel-server", detail)
         return Capability(
             id="shares.nfs", label=label, status="ready", provider="nfs-kernel-server"
         )
@@ -900,6 +919,12 @@ def detectors_for(probe: Probe) -> list[Detector]:
         "darwin": detect_containers_darwin,
         "windows": detect_containers_windows,
     }[probe.os]
+
+    def startable(p: Probe, detect_engine: Detector = containers) -> Capability:
+        found = detect_engine(p)
+        assert isinstance(found, Capability)
+        return _with_start_elevation(found, p)
+
     managers = {
         "linux": LINUX_PACKAGE_MANAGERS,
         "darwin": DARWIN_PACKAGE_MANAGERS,
@@ -909,7 +934,7 @@ def detectors_for(probe: Probe) -> list[Detector]:
         (lambda p, spec=spec: detect_package_manager(spec, p)) for spec in managers
     ]
     return [
-        containers,
+        startable,
         *package_detectors,
         detect_terminal,
         detect_assistant_shell,

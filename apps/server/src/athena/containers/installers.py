@@ -61,6 +61,8 @@ class RuntimeOption(BaseModel):
     recommended: bool = False
     tag: str | None = None
     """"new" or "experimental": shown next to the name."""
+    needs_password: bool = False
+    """Installing asks for the computer's password (sudo)."""
     can_install: bool = False
     """False: only `manual` steps (no package manager, or nothing to automate)."""
     manual: list[str] = []

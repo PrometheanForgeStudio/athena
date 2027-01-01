@@ -16,6 +16,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from athena import audit
+from athena.api.elevation import host_password
 from athena.api.jobs import SSE_HEADERS
 from athena.auth.deps import Authed, DbSession
 from athena.containers import cleanup, recreate, service
@@ -44,6 +45,7 @@ from athena.containers.service import (
     VolumeNotFoundError,
     VolumeOut,
 )
+from athena.files.netshare import Elevation
 from athena.jobs import Job, JobBody, JobManager, JobOut, run_or_fail
 from athena.packages.base import command_env, resolve
 from athena.platform.store import CapabilityStore
@@ -755,10 +757,34 @@ async def get_container(ref: ContainerRef, runtime: RuntimeDep) -> ContainerOut:
 runtime_router = APIRouter(prefix="/containers/runtime", tags=["containers"])
 
 
+DOCKER_ACCESS = (
+    "Athena's service may not be in the docker group yet: "
+    "run `sudo athena service install` to restart it with access"
+)
+
+
+ROOTFUL_PODMAN = (
+    "Athena runs as a normal user and couldn't reach a root Podman service. "
+    "Install Docker Engine instead, or set up Podman yourself."
+)
+
+
+def _with_sudo(argv: list[str], elevation: Elevation) -> tuple[list[str], str]:
+    """`argv` run through sudo, and what to write to its stdin."""
+    return ["sudo", "-S", "-k", "-p", "", *argv], elevation.password + "\n"
+
+
+class RuntimeStartIn(BaseModel):
+    password: str | None = Field(default=None, max_length=1024, repr=False)
+    """The computer's password, when the capability says `elevation: "password"`."""
+
+
 @runtime_router.post(
     "/start", operation_id="startContainerRuntime", status_code=status.HTTP_202_ACCEPTED
 )
-async def start_runtime(request: Request, user: Authed, db: DbSession) -> JobOut:
+async def start_runtime(
+    request: Request, user: Authed, db: DbSession, body: RuntimeStartIn | None = None
+) -> JobOut:
     """Start a stopped runtime (e.g. `colima start`). Follow progress at /api/jobs/{id}/events."""
     store: CapabilityStore = request.app.state.capabilities
     manifest = await store.get()
@@ -771,9 +797,15 @@ async def start_runtime(request: Request, user: Authed, db: DbSession) -> JobOut
             + (capability.detail if capability and capability.detail else ""),
         )
     jobs: JobManager = request.app.state.jobs
+    command, stdin = list(argv), None
+    if capability.elevation == "password":
+        elevation = await host_password(
+            request, db, user.user.username, body.password if body else None
+        )
+        command, stdin = _with_sudo(command, elevation)
 
-    async def body(job: Job) -> None:
-        await run_or_fail(job, argv, f"Starting {capability.provider}")
+    async def run(job: Job) -> None:
+        await run_or_fail(job, command, f"Starting {capability.provider}", stdin=stdin)
         await job.log("Re-detecting capabilities…")
         refreshed = await store.refresh()
         containers = refreshed.get("containers")
@@ -781,10 +813,11 @@ async def start_runtime(request: Request, user: Authed, db: DbSession) -> JobOut
             raise RuntimeError(
                 "The runtime started, but Athena still can't reach it: "
                 + (containers.detail if containers and containers.detail else "unknown")
+                + (f". {DOCKER_ACCESS}" if stdin is not None else "")
             )
         await job.log(containers.detail or "Container runtime is ready")
 
-    job = jobs.start(f"Start {capability.provider}", body, user_visible=True, user_id=user.user.id)
+    job = jobs.start(f"Start {capability.provider}", run, user_visible=True, user_id=user.user.id)
     audit.record(db, user.user.username, "runtime.start", capability.provider)
     return job.out()
 
@@ -792,26 +825,43 @@ async def start_runtime(request: Request, user: Authed, db: DbSession) -> JobOut
 class RuntimeInstallIn(BaseModel):
     id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
     """One of `GET /containers/runtime/options`."""
+    password: str | None = Field(default=None, max_length=1024, repr=False)
+    """The computer's password (sudo), when the option says `needs_password`."""
 
 
-async def _install_context(request: Request) -> tuple[str, str, set[str], str | None]:
+async def _install_context(request: Request) -> tuple[str, str, set[str], str | None, set[str]]:
+    """The host for `plan_install`; the last set is the managers that need the password."""
     manifest = await request.app.state.capabilities.get()
-    managers = {
-        c.id.removeprefix("packages.")
-        for c in manifest.capabilities
-        if c.id.startswith("packages.") and c.available
-    }
+    managers: set[str] = set()
+    with_password: set[str] = set()
+    for c in manifest.capabilities:
+        if not c.id.startswith("packages."):
+            continue
+        name = c.id.removeprefix("packages.")
+        if c.available:
+            managers.add(name)
+        elif manifest.os == "linux" and c.elevation == "password":
+            managers.add(name)
+            with_password.add(name)
     containers = manifest.get("containers")
     provider = containers.provider if containers and containers.available else None
-    return manifest.os, manifest.arch, managers, provider
+    return manifest.os, manifest.arch, managers, provider, with_password
 
 
 @runtime_router.get("/options", operation_id="listContainerRuntimeOptions")
 async def runtime_options(request: Request, user: Authed) -> list[RuntimeOption]:
     """The runtimes that make sense on this host, and whether Athena can install each."""
     _require_admin(user)
-    os_name, arch, managers, provider = await _install_context(request)
-    return options_for(os_name, arch, managers, provider)  # pyright: ignore[reportArgumentType]
+    os_name, arch, managers, provider, with_password = await _install_context(request)
+    options = options_for(os_name, arch, managers, provider)  # pyright: ignore[reportArgumentType]
+    for option in options:
+        if option.can_install and with_password:
+            plan = plan_install(option.id, os_name, arch, managers)  # pyright: ignore[reportArgumentType]
+            option.needs_password = plan is not None and plan.needs_root
+            if option.needs_password and option.id == "podman":
+                option.can_install, option.needs_password = False, False
+                option.manual = [ROOTFUL_PODMAN]
+    return options
 
 
 @runtime_router.post(
@@ -822,18 +872,26 @@ async def install_runtime(
 ) -> JobOut:
     """Install a runtime from `/options`. Follow progress at /api/jobs/{id}/events."""
     _require_admin(user)
-    os_name, arch, managers, _ = await _install_context(request)
+    os_name, arch, managers, _, with_password = await _install_context(request)
     plan = plan_install(body.id, os_name, arch, managers)  # pyright: ignore[reportArgumentType]
+    if plan is not None and plan.needs_root and with_password and body.id == "podman":
+        raise HTTPException(status.HTTP_409_CONFLICT, ROOTFUL_PODMAN)
     if plan is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"Athena can't install {body.id} on this host"
         )
     jobs: JobManager = request.app.state.jobs
     store: CapabilityStore = request.app.state.capabilities
+    elevation = None
+    if plan.needs_root and with_password:
+        elevation = await host_password(request, db, user.user.username, body.password)
 
     async def body_fn(job: Job) -> None:
         async def step(argv: list[str]) -> None:
-            await run_or_fail(job, resolve(argv), f"{argv[0]}", env=command_env())
+            command, stdin = resolve(argv), None
+            if elevation is not None:
+                command, stdin = _with_sudo(command, elevation)
+            await run_or_fail(job, command, f"{argv[0]}", env=command_env(), stdin=stdin)
 
         await run_plan(plan, step, job.log)
         await job.log("Re-detecting capabilities…")
@@ -845,6 +903,7 @@ async def install_runtime(
             await job.log(
                 (plan.note + " " if plan.note else "")
                 + "Installed. Start it from the runtime step, then check again."
+                + (f" {DOCKER_ACCESS}." if elevation is not None else "")
             )
 
     job = jobs.start(f"Install {body.id}", body_fn)

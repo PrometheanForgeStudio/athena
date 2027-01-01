@@ -568,6 +568,23 @@
         "summary": "Start Runtime",
         "description": "Start a stopped runtime (e.g. `colima start`). Follow progress at /api/jobs/{id}/events.",
         "operationId": "startContainerRuntime",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RuntimeStartIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Successful Response",
@@ -575,6 +592,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4576,8 +4603,8 @@
             }
           },
           {
-            "name": "password",
-            "in": "query",
+            "name": "X-Host-Password",
+            "in": "header",
             "required": false,
             "schema": {
               "anyOf": [
@@ -4588,8 +4615,10 @@
                   "type": "null"
                 }
               ],
-              "title": "Password"
-            }
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
+              "title": "X-Host-Password"
+            },
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
           }
         ],
         "responses": {
@@ -9103,6 +9132,24 @@
               "type": "boolean",
               "title": "Enabled"
             }
+          },
+          {
+            "name": "X-Host-Password",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
+              "title": "X-Host-Password"
+            },
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
           }
         ],
         "responses": {
@@ -17880,6 +17927,18 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]{0,39}$",
             "title": "Id"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
           }
         },
         "type": "object",
@@ -17923,6 +17982,11 @@
             ],
             "title": "Tag"
           },
+          "needs_password": {
+            "type": "boolean",
+            "title": "Needs Password",
+            "default": false
+          },
           "can_install": {
             "type": "boolean",
             "title": "Can Install",
@@ -17944,6 +18008,24 @@
           "description"
         ],
         "title": "RuntimeOption"
+      },
+      "RuntimeStartIn": {
+        "properties": {
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "title": "RuntimeStartIn"
       },
       "SessionOut": {
         "properties": {
@@ -19709,6 +19791,11 @@
               }
             ],
             "title": "Capability Status"
+          },
+          "service_needs_password": {
+            "type": "boolean",
+            "title": "Service Needs Password",
+            "default": false
           }
         },
         "type": "object",

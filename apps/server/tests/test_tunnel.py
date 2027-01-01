@@ -14,6 +14,12 @@ TOKEN = "cf-super-secret-token"
 NGROK = "ngrok-super-secret-token"
 
 
+@pytest.fixture(autouse=True)
+def _no_host_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Auto-start asks for one on Linux when not root; that's tested in test_host_actions."""
+    monkeypatch.setattr("athena.tunnel.servicefiles.needs_sudo", lambda: False)
+
+
 @pytest.fixture
 def client(tmp_path: Path):
     with TestClient(make_app(tmp_path)) as c:

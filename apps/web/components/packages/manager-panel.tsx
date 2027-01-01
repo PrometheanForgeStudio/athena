@@ -328,25 +328,38 @@ export function ManagerPanel({ manager }: { manager: Manager }) {
       )
     )
 
-  const addSource = async () => {
-    const result = await api.POST("/api/packages/{manager}/sources", {
-      ...path,
-      body: { name: newName.trim(), url: newUrl.trim() || null },
+  const addSource = () =>
+    withPassword(async (password) => {
+      const result = await api.POST("/api/packages/{manager}/sources", {
+        ...path,
+        body: {
+          name: newName.trim(),
+          url: newUrl.trim() || null,
+          password,
+        },
+      })
+      if (result.data) {
+        setJob(result.data)
+        setAddOpen(false)
+        setNewName("")
+        setNewUrl("")
+        return true
+      }
+      toast.add({
+        type: "error",
+        title: t("sources.addFailed"),
+        description: errorMessage(result.error),
+      })
+      return false
     })
-    if (result.data) {
-      setJob(result.data)
-      setAddOpen(false)
-      setNewName("")
-      setNewUrl("")
-    } else {
-      toast.add({ type: "error", title: t("sources.addFailed"), description: errorMessage(result.error) })
-    }
-  }
   const removeSource = (name: string) =>
     withPassword(async (password) =>
       started(
         await api.DELETE("/api/packages/{manager}/sources/{name}", {
-          params: { path: { manager: id, name }, query: { password } },
+          params: {
+            path: { manager: id, name },
+            header: password ? { "X-Host-Password": password } : {},
+          },
         }),
         t("sources.removeFailed", { name })
       )

@@ -17,7 +17,6 @@ from athena import audit
 from athena.api.files import _fail, _run
 from athena.api.netshares import (
     HostPassword,
-    password_attempts,
     release_mount,
     require_share_capability,
     share_elevation,
@@ -87,25 +86,24 @@ async def create_smb_share(
     """Share a location over SMB. On Linux this writes a section to
     /etc/samba/smb.conf and reloads smbd (with the host password unless Athena is root)."""
     cap = await require_share_capability(request, "shares.smb")
-    elevation = share_elevation(cap, password)
-    with password_attempts(request, db, user.user.username, elevation):
-        try:
-            entry = await _run(
-                with_elevation(
-                    elevation,
-                    lambda: smb.create_share(
-                        db,
-                        body.location,
-                        body.name,
-                        read_only=body.read_only,
-                        guest_ok=body.guest_ok,
-                        provider=cap.provider or "samba",
-                        folder=body.folder,
-                    ),
-                )
+    elevation = await share_elevation(request, db, user.user.username, cap, password)
+    try:
+        entry = await _run(
+            with_elevation(
+                elevation,
+                lambda: smb.create_share(
+                    db,
+                    body.location,
+                    body.name,
+                    read_only=body.read_only,
+                    guest_ok=body.guest_ok,
+                    provider=cap.provider or "samba",
+                    folder=body.folder,
+                ),
             )
-        except FileError as exc:
-            raise _fail(exc) from exc
+        )
+    except FileError as exc:
+        raise _fail(exc) from exc
     audit.record(
         db,
         user.user.username,
@@ -130,16 +128,15 @@ async def remove_smb_share(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such SMB share")
     location_id = share.location_id
     cap = await require_share_capability(request, "shares.smb")
-    elevation = share_elevation(cap, password)
-    with password_attempts(request, db, user.user.username, elevation):
-        try:
-            await _run(
-                with_elevation(
-                    elevation,
-                    lambda: smb.remove_share(db, share_id, provider=cap.provider or "samba"),
-                )
+    elevation = await share_elevation(request, db, user.user.username, cap, password)
+    try:
+        await _run(
+            with_elevation(
+                elevation,
+                lambda: smb.remove_share(db, share_id, provider=cap.provider or "samba"),
             )
-        except FileError as exc:
-            raise _fail(exc) from exc
+        )
+    except FileError as exc:
+        raise _fail(exc) from exc
     await release_mount(request, db, location_id)
     audit.record(db, user.user.username, "smb.share.remove", f"SMB:{share.name}")
