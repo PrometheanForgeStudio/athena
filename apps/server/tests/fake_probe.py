@@ -37,6 +37,9 @@ class FakeProbe(Probe):
     def exists(self, path: str | Path) -> bool:
         return str(path) in self.paths
 
+    def real_path(self, path: str | Path) -> str:
+        return str(path)  # the host's links and path separators aren't the scripted ones
+
     def read_text(self, path: str | Path, limit: int = 4096) -> str | None:
         text = self.files.get(str(path))
         return None if text is None else text[:limit]

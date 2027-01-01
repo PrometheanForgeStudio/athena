@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import make_app, signed_in
+from conftest import make_app, running, signed_in
 from fastapi.testclient import TestClient
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
@@ -51,8 +51,7 @@ def use(monkeypatch, model: FunctionModel) -> None:
 
 
 def setup(tmp_path):
-    client = TestClient(make_app(tmp_path))
-    client.__enter__()
+    client = running(TestClient(make_app(tmp_path)))
     signed_in(client)
     pid = add_provider(client)["id"]
     conv = client.post(

@@ -29,3 +29,4 @@ Other workflows: `pr-title`, CodeQL (separate; it can block merges), and `E2E` (
 Use `git push --no-verify` only after those checks passed locally, never to get past a failure.
 
 **Never wait for CI/PRs** (`gh pr checks --watch`, sleep loops, polling) — waiting causes high token usage. Turn on auto-merge and move on; the maintainer runs "check" later.
+- Start an app in a test with `conftest.running(client)`, never a bare `client.__enter__()`: the leaked app's loops keep calling class-level fakes of later tests, which failed `test_caddy` only on slow runners.

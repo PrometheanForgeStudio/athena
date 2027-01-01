@@ -728,10 +728,10 @@ def _installed_binary(probe: Probe, name: str) -> str | None:
     if probe.os == "windows":
         candidates.append(probe.home() / "scoop" / "shims" / f"{name}.exe")
     else:
-        candidates.insert(0, Path("/usr/local/bin") / name)
+        candidates.insert(0, PurePosixPath("/usr/local/bin") / name)
     if probe.os == "darwin":
         # Homebrew on Apple silicon; a launchd service's PATH often lacks it.
-        candidates.insert(1, Path("/opt/homebrew/bin") / name)
+        candidates.insert(1, PurePosixPath("/opt/homebrew/bin") / name)
     if name == "tailscale":
         candidates += tailscale_paths(probe.os, probe.getenv("PROGRAMFILES"))
     for candidate in candidates:
