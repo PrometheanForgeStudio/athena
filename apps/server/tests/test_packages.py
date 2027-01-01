@@ -702,3 +702,15 @@ def test_macports_search_uses_a_glob_and_marks_installed() -> None:
     found = asyncio.run(pk_ports.MacPorts(run).search("j q"))
     assert calls[0] == ["port", "-q", "search", "--name", "--glob", "*j*q*"]
     assert {r.name: r.installed for r in found} == {"jq": True, "gojq": False, "py312-jq": False}
+
+
+def test_brew_reads_do_not_auto_update() -> None:
+    envs = []
+
+    async def run(argv, env):
+        envs.append(env)
+        return CmdResult(0, '{"formulae": [], "casks": []}', "")
+
+    asyncio.run(pk_apps.Brew(run).installed())
+    assert envs[0]["HOMEBREW_NO_AUTO_UPDATE"] == "1"
+    assert "HOMEBREW_NO_AUTO_UPDATE" not in pk_apps.Brew.env  # jobs keep auto-update

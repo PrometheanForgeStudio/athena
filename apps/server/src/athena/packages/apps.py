@@ -183,6 +183,8 @@ class Brew(PackageManager):
         "HOMEBREW_NO_ENV_HINTS": "1",
         "HOMEBREW_NO_COLOR": "1",
     }
+    # A read must not update Homebrew: the Packages page runs several at once.
+    read_env: ClassVar[dict[str, str]] = {"HOMEBREW_NO_AUTO_UPDATE": "1"}
 
     async def search(self, query: str) -> list[PackageRef]:
         # Exit code 1 means "no formulae or casks found".
@@ -215,7 +217,7 @@ class Brew(PackageManager):
             return []
         out: list[str] = []
         for cmd in ("formulae", "casks"):
-            result = await self._run(["brew", cmd], self.env)
+            result = await self._run(["brew", cmd], {**self.env, **self.read_env})
             if result.code == 0:
                 out += [n for n in nonblank(result.stdout) if abbreviation_match(query, n.strip())]
         return out[:ABBREVIATION_LIMIT]

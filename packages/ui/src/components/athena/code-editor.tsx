@@ -63,15 +63,17 @@ function CodeEditor({
   maxHeight = "32rem",
   className,
   "aria-invalid": invalid,
-  ...props
+  "aria-label": label,
 }: CodeEditorProps) {
   const extensions = React.useMemo(
     () => [
       tokens,
       EditorView.lineWrapping,
       ...(language === "yaml" ? [yaml()] : []),
+      // On the editable itself: a label on the wrapper leaves the textbox unnamed.
+      ...(label ? [EditorView.contentAttributes.of({ "aria-label": label })] : []),
     ],
-    [language]
+    [language, label]
   )
   return (
     <div
@@ -92,7 +94,6 @@ function CodeEditor({
         minHeight={minHeight}
         maxHeight={maxHeight}
         basicSetup={{ foldGutter: false, highlightActiveLineGutter: true }}
-        aria-label={props["aria-label"]}
       />
     </div>
   )
