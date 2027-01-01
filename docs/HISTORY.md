@@ -356,3 +356,4 @@ When you finish something, add one short bullet to the end of this file (what, t
 - "My files" folders are private (0700) instead of open to every OS account; existing ones are repaired at startup.
 - A failed WinGet read is retried once (it failed intermittently with an internal error).
 - The Linux installer keeps the code in `/opt/athena` owned by root (only the data folder belongs to the service user), and updates bring older installs in line (#536).
+- Share links and WebDAV follow the account's current access (`fix/revoke-access-after-demote`): checked on each request; the WebDAV password is removed when its account stops being an admin. Not tried with a real WebDAV client or browser.

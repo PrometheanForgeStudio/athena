@@ -5,7 +5,10 @@ from pathlib import Path
 import pytest
 from conftest import make_app, signed_in
 from fastapi.testclient import TestClient
+from sqlmodel import select
 from test_files import audit_actions, symlink
+
+from athena.db.models import User
 
 
 @pytest.fixture
@@ -179,3 +182,56 @@ def test_cached_sign_ins_still_check_the_password(dav) -> None:
     assert propfind(client, "/dav/", (auth[0], auth[1] + "x")).status_code == 401
     assert propfind(client, "/dav/", ("ädmin", "pässword")).status_code == 401
     assert propfind(client, "/dav/", auth).status_code == 207
+
+
+def second_admin(client: TestClient) -> tuple[TestClient, int, tuple[str, str]]:
+    """Another admin ("boss") who generates the WebDAV password."""
+    body = {"username": "boss", "password": "boss password 1", "is_admin": True}
+    res = client.post("/api/users", json=body)
+    assert res.status_code == 201, res.text
+    boss = TestClient(client.app)
+    login = boss.post("/api/auth/login", json={"username": "boss", "password": body["password"]})
+    boss.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+    pw = boss.post("/api/webdav/password").json()
+    return boss, res.json()["id"], (pw["username"], pw["password"])
+
+
+@pytest.mark.parametrize("how", ["demote", "delete"])
+def test_demoting_or_deleting_the_admin_revokes_the_password(dav, how: str) -> None:
+    client, _, _, _ = dav
+    _, boss_id, auth = second_admin(client)
+    assert propfind(client, "/dav/One/", auth).status_code == 207  # now cached
+    if how == "demote":
+        assert client.patch(f"/api/users/{boss_id}", json={"is_admin": False}).status_code == 200
+    else:
+        assert client.delete(f"/api/users/{boss_id}").status_code == 204
+    assert propfind(client, "/dav/One/", auth).status_code == 401
+    assert client.get("/api/webdav").json()["has_password"] is False
+    assert ("settings.webdav", "password revoked", "boss") in audit_actions(client)
+    # Neither getting the role back nor a new account with the name revives it.
+    if how == "demote":
+        assert client.patch(f"/api/users/{boss_id}", json={"is_admin": True}).status_code == 200
+    else:
+        body = {"username": "boss", "password": "another password", "is_admin": True}
+        assert client.post("/api/users", json=body).status_code == 201
+    assert propfind(client, "/dav/One/", auth).status_code == 401
+
+
+def test_another_users_demotion_keeps_the_password(dav) -> None:
+    client, auth, _, _ = dav
+    _, boss_id, _ = second_admin(client)
+    auth = (auth[0], client.post("/api/webdav/password").json()["password"])
+    assert client.patch(f"/api/users/{boss_id}", json={"is_admin": False}).status_code == 200
+    assert propfind(client, "/dav/One/", auth).status_code == 207
+
+
+def test_every_request_checks_the_owner_is_still_an_admin(dav) -> None:
+    """Even when the account changed without going through the users API."""
+    client, auth, _, _ = dav
+    assert propfind(client, "/dav/One/", auth).status_code == 207  # now cached
+    with next(client.app.state.db.session()) as db:  # type: ignore[attr-defined]
+        user = db.exec(select(User).where(User.username == auth[0])).one()
+        user.is_admin = False
+        db.add(user)
+        db.commit()
+    assert propfind(client, "/dav/One/", auth).status_code == 401

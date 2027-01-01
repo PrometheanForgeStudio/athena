@@ -312,3 +312,98 @@ def test_links_are_private_to_their_owner_and_leave_with_them(admin) -> None:
     assert again.delete(f"/api/shares/{hers['id']}").status_code in (403, 404)
     assert [s["id"] for s in client.get("/api/shares").json()] != [hers["id"]]
     assert hers["id"] not in [s["id"] for s in client.get("/api/shares").json()]
+
+
+# --- The link's owner must still have the access -----------------------------------------
+
+
+def member(client: TestClient, is_admin: bool) -> tuple[TestClient, int]:
+    body = {"username": "boss", "password": "boss password 1", "is_admin": is_admin}
+    res = client.post("/api/users", json=body)
+    assert res.status_code == 201, res.text
+    other = TestClient(client.app)
+    login = other.post("/api/auth/login", json={"username": "boss", "password": body["password"]})
+    other.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+    return other, res.json()["id"]
+
+
+def assert_dead(visitor: TestClient, read: dict, upload: dict) -> None:
+    for url in [base(read), f"{base(read)}/list", f"{base(read)}/download", base(upload)]:
+        assert visitor.get(url).status_code == 404, url
+    assert visitor.post(f"{base(read)}/unlock", json={"password": "x"}).status_code == 404
+    params = {"name": "x.txt", "upload_id": "upload-0009", "offset": 0, "total": 1}
+    assert visitor.post(f"{base(upload)}/upload", params=params, content=b"x").status_code == 404
+    res = visitor.delete(f"{base(upload)}/upload", params={"upload_id": "upload-0009"})
+    assert res.status_code == 404
+
+
+def test_a_demoted_admins_links_stop_working(admin, visitor, tree: Path) -> None:
+    client, _ = admin
+    res = client.post("/api/files/locations", json={"name": "Private", "path": str(tree)})
+    private = res.json()["id"]
+    boss, boss_id = member(client, is_admin=True)
+    read = share(boss, private, "photos")
+    upload = share(boss, private, "inbox", mode="upload")
+    assert visitor.get(f"{base(read)}/list").status_code == 200
+
+    assert client.patch(f"/api/users/{boss_id}", json={"is_admin": False}).status_code == 200
+    assert_dead(visitor, read, upload)
+    assert list((tree / "inbox").iterdir()) == []
+    # Kept, so an admin can still see and remove them; they work again with the access.
+    assert {s["id"] for s in client.get("/api/shares").json()} == {read["id"], upload["id"]}
+    assert client.patch(f"/api/users/{boss_id}", json={"is_admin": True}).status_code == 200
+    assert visitor.get(f"{base(read)}/list").status_code == 200
+
+
+def test_a_users_links_follow_the_location_being_open_to_users(admin, visitor, tree: Path) -> None:
+    client, loc = admin
+    user, _ = member(client, is_admin=False)
+    read = share(user, loc, "photos")
+    upload = share(user, loc, "inbox", mode="upload")
+    assert visitor.get(f"{base(read)}/list").status_code == 200
+
+    body = {"name": "Share", "path": str(tree), "users_can_open": False}
+    assert client.put(f"/api/files/locations/{loc}", json=body).status_code == 200
+    assert_dead(visitor, read, upload)
+    body["users_can_open"] = True
+    assert client.put(f"/api/files/locations/{loc}", json=body).status_code == 200
+    assert visitor.get(f"{base(read)}/list").status_code == 200
+
+
+def test_a_link_without_an_owner_doesnt_work(admin, visitor) -> None:
+    client, loc = admin
+    link = share(client, loc, "photos")
+    with next(client.app.state.db.session()) as db:  # type: ignore[attr-defined]
+        row = db.exec(select(Share)).one()
+        row.owner_id = None
+        db.add(row)
+        db.commit()
+    assert visitor.get(base(link)).status_code == 404
+
+
+def test_a_users_link_cant_reach_other_users_folders(admin, visitor, tmp_path: Path) -> None:
+    """A visitor gets what the owner can: a location holding Athena's data folder doesn't
+    open other people's "My files" through a plain user's link."""
+    client, _ = admin
+    body = {"name": "Everything", "path": str(tmp_path), "users_can_open": True}
+    everything = client.post("/api/files/locations", json=body).json()["id"]
+    user, user_id = member(client, is_admin=False)
+    user.get("/api/files/locations")  # makes their own folder
+    client.get("/api/files/locations")
+    data = client.app.state.settings.data_dir  # type: ignore[attr-defined]
+    mine = data / "users" / str(user_id) / "files"
+    theirs = data / "users" / "999" / "files"
+    for folder in [mine, theirs]:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "note.txt").write_text("private")
+    link = share(user, everything, "")
+
+    def download(folder: Path) -> int:
+        path = (folder / "note.txt").relative_to(tmp_path).as_posix()
+        return visitor.get(f"{base(link)}/download", params={"path": path}).status_code
+
+    assert download(mine) == 200
+    assert download(theirs) == 403
+    zipped = visitor.get(f"{base(link)}/download").content
+    names = zipfile.ZipFile(io.BytesIO(zipped)).namelist()
+    assert not [n for n in names if "users/999/" in n]

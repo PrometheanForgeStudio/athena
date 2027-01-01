@@ -11,7 +11,9 @@ them is reachable. Paths go through athena.files.paths like the files API:
 
 It's off until an admin turns it on. Clients sign in with HTTP Basic, using the admin's
 username and a separate WebDAV password that Athena generates, so the account password
-(which also opens the terminal) is never sent on every request. Successful checks are
+(which also opens the terminal) is never sent on every request. The password is only good
+while that account is an admin: every request checks, and demoting or deleting the account
+removes it. Successful checks are
 cached in memory for a few minutes, because argon2 is slow on purpose and clients send many
 requests; failures are throttled per client like logins.
 
@@ -30,6 +32,7 @@ from typing import TYPE_CHECKING, Any
 
 from a2wsgi import WSGIMiddleware
 from pydantic import BaseModel
+from sqlmodel import col, select
 from starlette.types import ASGIApp, Receive, Scope, Send
 from wsgidav.dav_error import HTTP_FORBIDDEN, DAVError
 from wsgidav.dav_provider import DAVCollection
@@ -39,6 +42,7 @@ from wsgidav.wsgidav_app import WsgiDAVApp
 
 from athena.auth.service import LoginThrottle, hash_password, verify_password
 from athena.db import Database
+from athena.db.models import User
 from athena.files import locations
 from athena.files.paths import UPLOAD_PREFIX, FileError, entry, inside
 
@@ -84,6 +88,17 @@ def new_password(settings: "SettingsFile", username: str) -> str:
     config.password_hash = hash_password(password)
     save(settings, config)
     return password
+
+
+def revoke_password(settings: "SettingsFile", username: str) -> bool:
+    """Remove the WebDAV password if it belongs to `username`. True when it did."""
+    config = load(settings)
+    if config.username != username:
+        return False
+    config.username = None
+    config.password_hash = None
+    save(settings, config)
+    return True
 
 
 # --- Locations as a DAV tree -----------------------------------------------------------
@@ -248,8 +263,9 @@ class Credentials:
     compared in constant time; a new password changes the hash, so it applies at once.
     """
 
-    def __init__(self, settings: "SettingsFile") -> None:
+    def __init__(self, settings: "SettingsFile", db: Database) -> None:
         self.settings = settings
+        self.db = db
         self.throttle = LoginThrottle(limit=10)
         self._ok: tuple[str, str, str, float] | None = None
         """(password hash, username, password, valid until)."""
@@ -271,6 +287,9 @@ class Credentials:
         config = load(self.settings)
         if not (config.enabled and config.username and config.password_hash):
             return False
+        # Before the cache: the account may have lost its role since the last request.
+        if not self._is_admin(config.username):
+            return False
         now = time.monotonic()
         if self._cached(config.password_hash, username, password, now):
             return True
@@ -283,6 +302,10 @@ class Credentials:
         with self._lock:
             self._ok = (config.password_hash, username, password, now + CACHE_SECONDS)
         return True
+
+    def _is_admin(self, username: str) -> bool:
+        query = select(User.id).where(User.username == username, col(User.is_admin))
+        return any(session.exec(query).first() is not None for session in self.db.session())
 
 
 class DomainController(BaseDomainController):
@@ -333,7 +356,7 @@ def dav_app(db: Database, settings: "SettingsFile") -> WsgiDAVApp:
                 "accept_digest": False,
                 "default_to_digest": False,
             },
-            "athena_credentials": Credentials(settings),
+            "athena_credentials": Credentials(settings, db),
             "dir_browser": {"enable": False},
             "property_manager": True,
             "lock_storage": True,
