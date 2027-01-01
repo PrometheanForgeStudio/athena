@@ -27,3 +27,4 @@
 - Hosted Windows runners ship IIS on port 80, which answers 404: the E2E stops `W3SVC` before installing.
 - Never set `CapabilityBoundingSet=` (or `NoNewPrivileges`) on the user-run Linux unit: it binds `sudo` too, which fails with "unable to change to root gid" even with the right password. Unit tests with a fake `sudo` can't see this; check in a VM with the real unit.
 - `SupplementaryGroups=` naming a missing group stops the unit with `status=216/GROUP` in a restart loop; name `docker` only when it exists.
+- Linux: `/opt/athena` is `root:root`, only the data dir belongs to the service user, because `sudo athena update` runs the code there as root. So root uses only Athena's own `uv` and its own `HOME`, and the installer replaces a code folder that others can write. `athena service install` (`install_ownership.py`) restores the ownership after a self-update from an older version. Test: `sudo bash scripts/tests/install-ownership.sh` (Linux).

@@ -114,14 +114,16 @@ def tool_env(prefix: Path | None = None) -> ToolEnv:
 
 
 def find_uv(tools: ToolEnv, which: Callable[[str], str | None] = shutil.which) -> str | None:
-    """`uv`, also where launchd's minimal PATH doesn't look."""
+    """Athena's own `uv` first (on Linux root runs it, so not one a user can change), then
+    PATH, then where launchd's minimal PATH doesn't look."""
+    exe = "uv.exe" if os.name == "nt" else "uv"
+    if (tools.root / "bin" / exe).is_file():
+        return str(tools.root / "bin" / exe)
     found = which("uv")
     if found:
         return found
-    exe = "uv.exe" if os.name == "nt" else "uv"
     home = Path.home()
     for folder in (
-        tools.root / "bin",
         home / ".local" / "bin",
         Path("/opt/homebrew/bin"),
         Path("/usr/local/bin"),
