@@ -67,8 +67,8 @@ def test_write_without_chown_still_works(tmp_path: Path, monkeypatch) -> None:
     """A missing chown (e.g. Windows) must not break a deploy."""
     store = AppStore(tmp_path)
     monkeypatch.setattr(os, "getuid", None, raising=False)
-    monkeypatch.setattr(os, "getgid", None)
-    monkeypatch.setattr(os, "chown", None)
+    monkeypatch.setattr(os, "getgid", None, raising=False)
+    monkeypatch.setattr(os, "chown", None, raising=False)
     store.write("web", COMPOSE)
     assert (store.dir("web") / "data").is_dir()
 

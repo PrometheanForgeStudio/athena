@@ -1,4 +1,5 @@
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -56,6 +57,24 @@ def make_app(
 def sudo_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     """Any host password passes the API's `sudo true` check, without running sudo."""
     monkeypatch.setattr("athena.api.elevation.run_command", lambda argv, action, env=None: None)
+
+
+_RUNNING: list[TestClient] = []
+
+
+def running(client: TestClient) -> TestClient:
+    """Start the app's lifespan and stop it when the test ends. A bare `__enter__()` leaves
+    its background loops running into later tests, where they call those tests' fakes."""
+    client.__enter__()
+    _RUNNING.append(client)
+    return client
+
+
+@pytest.fixture(autouse=True)
+def _stop_running_apps() -> Iterator[None]:
+    yield
+    while _RUNNING:
+        _RUNNING.pop().__exit__(None, None, None)
 
 
 def signed_in(client: TestClient) -> TestClient:

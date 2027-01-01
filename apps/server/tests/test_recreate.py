@@ -340,8 +340,12 @@ def test_real_container_keeps_settings_and_data_and_rolls_back() -> None:
         after.config.pop("MacAddress", None)
         before.config.pop("MacAddress", None)
         assert after.config == before.config
-        assert {n: e.get("MacAddress") for n, e in after.networks.items()} == {
-            n: e.get("MacAddress") for n, e in before.networks.items()
+        # Docker 28 ignores the MAC address on `network connect` (moby/moby#48192), so
+        # there only the network named at create time keeps it.
+        major = int(docker("version", "--format", "{{.Server.Version}}").split(".")[0])
+        kept = [one, two] if major >= 29 else [one]
+        assert {n: after.networks[n].get("MacAddress") for n in kept} == {
+            n: before.networks[n].get("MacAddress") for n in kept
         }
         assert set(after.networks) == {one, two}
         assert "svc" in after.networks[one]["Aliases"]

@@ -1,6 +1,6 @@
 """Automation triggers and job runs."""
 
-from conftest import make_app, signed_in
+from conftest import make_app, running, signed_in
 from fastapi.testclient import TestClient
 
 from athena.automation.service import compute_next_run
@@ -11,8 +11,7 @@ ADMIN = {"username": "admin", "password": "correct horse battery"}
 
 def _client(tmp_path):
     app = make_app(tmp_path)
-    client = TestClient(app)
-    client.__enter__()  # run the lifespan so the automation scheduler starts
+    client = running(TestClient(app))  # the lifespan starts the automation scheduler
     signed_in(client)
     return client, app
 

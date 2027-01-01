@@ -115,6 +115,7 @@ def _macos_store() -> CapabilityStore:
     return CapabilityStore(detector=lambda: detect(probe))
 
 
+@posix
 def test_sudo_password_goes_through_stdin(fake_host: Path) -> None:
     with netshare.elevated(Elevation("sudo", PASSWORD)):
         netshare.run_command(["sharing", "-l"], "list")

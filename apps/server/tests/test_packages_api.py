@@ -110,7 +110,7 @@ def test_needs_privilege_apt_sudo_password(
         "Dpkg::Options::=--force-confold",
         "jq",
     ]
-    assert argv[0].endswith("/sudo"), argv[0]
+    assert Path(argv[0]).name == "sudo", argv[0]
     assert stdin == "hunter2\n"
 
 
