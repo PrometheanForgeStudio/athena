@@ -18,6 +18,7 @@ import { Progress } from "@workspace/ui/components/progress"
 import { Spinner } from "@workspace/ui/components/spinner"
 
 import { CapabilitiesProvider } from "@/components/capabilities-provider"
+import { HostPasswordProvider } from "@/components/host-password-provider"
 import { LanguageStep } from "@/components/onboarding/language-step"
 import { LocationsStep } from "@/components/onboarding/locations-step"
 import { NetworkStep } from "@/components/onboarding/network-step"
@@ -50,6 +51,8 @@ export function OnboardingStepper({ onFinish }: { onFinish: () => void }) {
 
   return (
     <CapabilitiesProvider>
+      {/* /setup is outside the app shell, which has its own. */}
+      <HostPasswordProvider>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -84,6 +87,7 @@ export function OnboardingStepper({ onFinish }: { onFinish: () => void }) {
           </Card>
         )}
       </div>
+      </HostPasswordProvider>
     </CapabilitiesProvider>
   )
 }

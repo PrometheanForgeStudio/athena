@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Header, HTTPException, Request, status
 from sqlmodel import Session
 
+from athena.api.elevation import host_password
 from athena.files.netshare import Elevation
 from athena.platform.capabilities import Capability
 from athena.platform.store import CapabilityStore
@@ -13,7 +14,7 @@ HostPassword = Annotated[
     str | None,
     Header(
         alias="X-Host-Password",
-        description="The host account's password, for a share that needs root (macOS). "
+        description="The host account's password, for a share that needs root (macOS, Linux). "
         "Used for this request only; never stored or logged.",
     ),
 ]
@@ -34,15 +35,15 @@ async def require_share_capability(request: Request, capability_id: str) -> Capa
     return cap
 
 
-def share_elevation(cap: Capability, password: str | None) -> Elevation | None:
+async def share_elevation(
+    request: Request, db: Session, username: str, cap: Capability, password: str | None
+) -> Elevation | None:
     """How to run this share action: `None` when Athena already has the rights."""
     if cap.status == "ready":
         return None
     if cap.elevation == "system":
         return Elevation("uac")
-    if not password:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Enter your computer's password to continue")
-    return Elevation("sudo", password)
+    return await host_password(request, db, username, password)
 
 
 async def release_mount(request: Request, db: Session, location_id: int) -> None:

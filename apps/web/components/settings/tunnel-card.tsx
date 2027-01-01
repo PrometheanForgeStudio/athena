@@ -13,6 +13,7 @@ import {
 import { Trans, useTranslation } from "react-i18next"
 
 import { api, errorMessage, type Schemas } from "@workspace/api-client"
+import { useHostPassword } from "@/components/host-password-provider"
 import {
   Alert,
   AlertDescription,
@@ -324,6 +325,7 @@ export function TunnelCard() {
   const [status, setStatus] = React.useState<TunnelStatus | null>(null)
   const [settings, setSettings] = React.useState<SystemSettings | null>(null)
   const [saving, setSaving] = React.useState(false)
+  const { ask, remember, forget } = useHostPassword()
   const [job, setJob] = React.useState<Job | null>(null)
   // Typed fields stay a draft until Save: typing used to send a request per
   // keystroke and lock the field while each one ran.
@@ -409,14 +411,35 @@ export function TunnelCard() {
   }
 
   async function changeAutoStart(enabled: boolean) {
+    const failed = t("tunnel.serviceFailed")
+    let password: string | null = null
+    if (status?.service_needs_password) {
+      password = await ask(t("tunnel.autoStart.label"))
+      if (!password) return
+    }
     const saved = await save(
       { tunnel_auto_start: enabled },
       enabled ? t("tunnel.autoStart.on") : t("tunnel.autoStart.off")
     )
     if (!saved) return
     await runJob(
-      api.PUT("/api/tunnel/service", { params: { query: { enabled } } }),
-      t("tunnel.serviceFailed")
+      api
+        .PUT("/api/tunnel/service", {
+          params: {
+            query: { enabled },
+            header: password ? { "X-Host-Password": password } : {},
+          },
+        })
+        .then((result) => {
+          if (password) {
+            if (result.data) remember(password)
+            else forget()
+          }
+          // A refused password leaves the setting as it was.
+          if (!result.data) void save({ tunnel_auto_start: !enabled }, failed)
+          return result
+        }),
+      failed
     )
   }
 

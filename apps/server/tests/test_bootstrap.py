@@ -235,6 +235,7 @@ def test_installable_endpoints(tmp_path: Path) -> None:
         assert client.get("/api/packages/installable").status_code == 401
 
 
+@pytest.mark.usefixtures("sudo_ok")
 def test_installing_a_manager_runs_a_job_redetects_and_is_audited(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

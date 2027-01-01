@@ -1,7 +1,7 @@
 """System package managers on Linux: apt, dnf, zypper, pacman and apk.
 
 They install system-wide, so detection reports `needs_privilege` with `elevation:
-"password"` unless Athena runs as root (the default systemd service does). A normal user
+"password"` unless Athena runs as root (the systemd service doesn't). A normal user
 can still install through `sudo` by supplying their computer's password with each change.
 Output formats are pinned by fixtures in tests/fixtures/packages/
 (see its README for where each was captured).

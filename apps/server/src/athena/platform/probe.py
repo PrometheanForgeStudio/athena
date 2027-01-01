@@ -111,6 +111,23 @@ class Probe:
         geteuid = getattr(os, "geteuid", None)
         return bool(geteuid and geteuid() == 0)
 
+    def sudo_blocked(self) -> bool:
+        """True when sudo can't give this Linux process root, whatever the password: it runs
+        with "no new privileges", or its capability bounding set lacks CAP_SETUID or
+        CAP_SETGID (the Linux service unit of older releases)."""
+        if self.os != "linux":
+            return False
+        status = self.read_text("/proc/self/status", 65536) or ""
+        fields = dict(line.split(":", 1) for line in status.splitlines() if ":" in line)
+        if fields.get("NoNewPrivs", "").strip() == "1":
+            return True
+        try:
+            bounding = int(fields["CapBnd"], 16)
+        except (KeyError, ValueError):
+            return False
+        needed = 1 << 6 | 1 << 7  # CAP_SETGID, CAP_SETUID
+        return bounding & needed != needed
+
     def is_admin(self) -> bool:
         """Running elevated: root on Linux and macOS, an administrator token on Windows."""
         if self.os == "windows":

@@ -83,6 +83,10 @@ class TunnelProvider(ABC):
         """Whether an auto-start service Athena can safely remove is there."""
         return False
 
+    def disable_needs_root(self) -> bool:
+        """Whether turning auto-start off changes a system service (on Linux)."""
+        return self.service_installed()
+
     @abstractmethod
     async def configure_service(
         self,

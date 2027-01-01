@@ -83,7 +83,13 @@ def stop_replaced(app: FastAPI, provider: TunnelProvider) -> None:
             await provider.stop(job)
             await job.log("Tunnel stopped")
         if await asyncio.to_thread(provider.service_installed):
-            await provider.configure_service(job, False)
+            try:
+                await provider.configure_service(job, False)
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Couldn't remove the {provider.label} auto-start service: {exc}. Without "
+                    "the computer's password, remove it in a terminal with systemctl."
+                ) from exc
 
     app.state.jobs.start(f"Stop {provider.label} tunnel", body)
 

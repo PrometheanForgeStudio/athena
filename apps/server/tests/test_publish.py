@@ -12,7 +12,7 @@ from sqlmodel import Session
 from athena.api import publish as api_publish
 from athena.db.models import App, PublicHostname
 from athena.tunnel import autostart as tunnel_autostart
-from athena.tunnel import cloudflare_api, get_provider
+from athena.tunnel import cloudflare_api, get_provider, servicefiles
 from athena.tunnel.base import TunnelStatus
 from athena.tunnel.cloudflare_api import CloudflareError
 from athena.tunnel.publish import Settings, default_label
@@ -617,6 +617,8 @@ def test_the_tunnel_stops_even_if_its_service_cannot_be_removed(
         raise RuntimeError("Access is denied")
 
     provider = get_provider("tunnel.cloudflare")
+    # Where removing it needs no password; Linux without root refuses instead.
+    monkeypatch.setattr(servicefiles, "needs_sudo", lambda: False)
     monkeypatch.setattr(provider, "service_installed", lambda: True)
     monkeypatch.setattr(provider, "configure_service", refused)
     set_up(client)
