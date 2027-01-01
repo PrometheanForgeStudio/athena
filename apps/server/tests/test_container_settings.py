@@ -422,19 +422,28 @@ def test_a_container_that_cannot_start_is_removed() -> None:
     assert engine.removed == ["/containers/new?force=1&v=1"]
 
 
-def test_create_route(web: tuple[TestClient, FakeEngine]) -> None:
+def test_create_route(web: tuple[TestClient, FakeEngine], monkeypatch: pytest.MonkeyPatch) -> None:
     client, engine = web
-    body = {"name": "fresh", "image": "nginx"}
-    assert client.post("/api/containers", json={**body, "name": OLD}).status_code == 409
-    response = client.post("/api/containers", json=body)
-    assert response.status_code == 202, response.text
-    assert response.json()["title"] == "Create fresh"
-    job_id = response.json()["id"]
-    for _ in range(100):
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["status"] != "running":
-            break
-        time.sleep(0.05)
+    request = engine.request
+
+    def slow_request(*args, **kwargs):
+        time.sleep(0.2)  # the job must outlive the request that started it
+        return request(*args, **kwargs)
+
+    monkeypatch.setattr(engine, "request", slow_request)
+    # One event loop for all requests: without `with`, each closes its own and stops the job.
+    with client:
+        body = {"name": "fresh", "image": "nginx"}
+        assert client.post("/api/containers", json={**body, "name": OLD}).status_code == 409
+        response = client.post("/api/containers", json=body)
+        assert response.status_code == 202, response.text
+        assert response.json()["title"] == "Create fresh"
+        job_id = response.json()["id"]
+        for _ in range(100):
+            job = client.get(f"/api/jobs/{job_id}").json()
+            if job["status"] != "running":
+                break
+            time.sleep(0.05)
     assert job["status"] == "succeeded", job
     assert engine.names["new"] == "fresh" and engine.running["new"]
     audit = client.get("/api/audit").text
