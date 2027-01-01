@@ -116,6 +116,7 @@ def test_ngrok_launchd_uses_a_private_config_not_a_placeholder(host: dict[str, A
     assert not any(SECRET in line for line in job.lines)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="systemd units hold POSIX paths")
 def test_ngrok_systemd_unit_has_no_token(host: dict[str, Any], monkeypatch) -> None:
     _system(host, "Linux")
     written: dict[Path, str] = {}

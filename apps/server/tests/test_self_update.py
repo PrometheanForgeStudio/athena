@@ -576,7 +576,7 @@ def test_the_helper_command_has_no_plan_argument_so_a_windows_task_stays_short(
     monkeypatch.setattr(self_update, "base_python", lambda uv, tools: "/py/python")
     paths = Paths(tmp_path / "data")
     argv = self_update.helper_argv({"x": 1}, paths, tools_for(tmp_path), "/bin/uv", gui=True)
-    assert argv[:2] == ["/py/python", "-I"] and len(argv) == 3
+    assert argv[:2] == [str(Path("/py/python")), "-I"] and len(argv) == 3
     assert json.loads(paths.plan.read_text(encoding="utf-8")) == {"x": 1}
 
 

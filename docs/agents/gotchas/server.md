@@ -38,7 +38,8 @@
 - Caddy: never `await app.state.caddy.apply()` from a request that may have come through Caddy (a reload waits for open requests, so for itself); use `poke()`. Releases before mid-2025 have no GitHub asset digest, so a pinned download needs a newer tag.
 - Register `GET /containers/{ref}` last: Starlette matches in order, so it swallows any later `GET /containers/<word>` (it hid the networks and volumes lists).
 - `python-on-whales` is not docker-py (no `check_duplicate`, `ipam` or volume `force`; `mountpoint` is a `Path`). Fake it with `create_autospec` so wrong arguments fail in tests. <!-- docs-check: ignore -->
-- Already failing on macOS (also on `main`): `test_ctrl_c_interrupts_like_a_real_terminal`, `test_a_readable_data_folder_is_warned_about_not_changed`.
+- Already failing on macOS (also on `main`): `test_ctrl_c_interrupts_like_a_real_terminal`.
+- `create_app` adds `<data>/bin` to `PATH`; `conftest.py` restores it after each test, or a full run outgrows Windows' 32,767-character limit.
 - Recreate containers through the Engine API (`containers/recreate.py`), not CLI flags: flags silently drop settings, and anonymous volumes must be bound by name or the new container gets empty ones.
 - `athena serve` runs the server in a child process (`restart.CHILD_ENV`), so a launcher script that monkeypatches modules for a faked browser check must set `os.environ[restart.CHILD_ENV] = "1"` first, or the server calls the real thing.
 - Hiding a setting doesn't stop what it started: turning remote access off saved the flag, hid the Stop button and left `cloudflared` serving. A switch that turns a feature off must stop its processes and services.

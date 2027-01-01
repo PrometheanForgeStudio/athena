@@ -2,6 +2,7 @@
 
 import dataclasses
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -97,6 +98,7 @@ def _noop() -> None:
     return None
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="NFS shares use POSIX paths")
 def test_create_list_and_remove_nfs_share(tmp_path: Path) -> None:
     exports = tmp_path / "exports.d" / "athena.exports"
     db, loc_id = _seed(tmp_path)
@@ -220,6 +222,7 @@ def test_merge_block_keeps_the_admins_own_lines() -> None:
     assert nfs.merge_block(None, "") == ""
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="NFS shares use POSIX paths")
 def test_macos_flavor_merges_into_existing_exports_and_rolls_back(tmp_path: Path) -> None:
     exports = tmp_path / "exports"
     exports.write_text("/keep -ro 10.9.9.9\n", encoding="utf-8")

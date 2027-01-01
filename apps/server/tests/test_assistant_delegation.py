@@ -21,13 +21,13 @@ from athena.assistant.delegation import INVESTIGATOR_INSTRUCTIONS
 
 
 def completion_text(part: object) -> str | None:
-    """The result of a background call as the model sees it: a `<tool_result>` frame on the
+    """The result of a background call as the model sees it: a `<pyai:data>` frame on the
     user channel (the harness's `BackgroundToolResultPart`, rendered), else None."""
     content = getattr(part, "content", None)
     if not isinstance(part, UserPromptPart) or isinstance(content, str) or not content:
         return None
     texts = [c.content for c in content if isinstance(c, TextContent)]
-    if not texts or not texts[0].startswith("<tool_result "):
+    if not texts or not texts[0].startswith("<pyai:data "):
         return None
     return "\n".join(texts[1:-1])
 

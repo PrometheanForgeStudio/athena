@@ -16,8 +16,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydantic_ai import RunContext
-from pydantic_ai.capabilities import AbstractCapability, AgentNode, NodeResult
+from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ModelRequest
+from pydantic_ai.models import ModelRequestContext
 from pydantic_ai_harness import RefineOutput
 from pydantic_ai_harness.refine_output import ReviewRoundPart
 
@@ -35,14 +36,14 @@ REVIEW_INSTRUCTIONS = (
 class DoubleCheck(RefineOutput[Deps]):
     """`RefineOutput` that tells the stream when a review round starts."""
 
-    async def after_node_run(
-        self, ctx: RunContext[Deps], *, node: AgentNode[Deps], result: NodeResult[Deps]
-    ) -> NodeResult[Deps]:
-        before = self._rounds_started
-        result = await super().after_node_run(ctx, node=node, result=result)
-        if self._rounds_started > before:
+    async def before_model_request(
+        self, ctx: RunContext[Deps], request_context: ModelRequestContext
+    ) -> ModelRequestContext:
+        # The library keeps its round counter private: go by the instruction it adds.
+        last = request_context.messages[-1]
+        if isinstance(last, ModelRequest) and starts_review(last):
             ctx.deps.emit("draft", {})
-        return result
+        return request_context
 
 
 def review_capabilities(enabled: bool) -> list[AbstractCapability[Any]]:

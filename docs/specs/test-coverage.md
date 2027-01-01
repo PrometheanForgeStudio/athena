@@ -1,6 +1,6 @@
 # Spec: test coverage for bugs, permissions and logic
 
-**Status:** Draft · **Milestone:** release 0.1.0 quality · **Design:** `docs/design/README.md`
+**Status:** Approved (2027-01-01) · **Milestone:** release 0.1.0 quality · **Design:** `docs/design/README.md`
 
 ## Goal
 

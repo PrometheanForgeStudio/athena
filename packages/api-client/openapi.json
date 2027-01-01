@@ -15065,6 +15065,10 @@
             "type": "boolean",
             "title": "Can Refresh"
           },
+          "supports_sources": {
+            "type": "boolean",
+            "title": "Supports Sources"
+          },
           "note": {
             "anyOf": [
               {
@@ -15104,7 +15108,8 @@
           "status",
           "available",
           "can_upgrade_one",
-          "can_refresh"
+          "can_refresh",
+          "supports_sources"
         ],
         "title": "ManagerOut"
       },

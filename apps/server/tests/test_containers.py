@@ -11,7 +11,8 @@ import pytest
 from conftest import make_app, signed_in
 from fake_probe import FakeProbe
 from fastapi.testclient import TestClient
-from python_on_whales import DockerClient
+from python_on_whales.components.network.cli_wrapper import NetworkCLI
+from python_on_whales.components.volume.cli_wrapper import VolumeCLI
 
 from athena.containers import cleanup, service
 from athena.containers.runtime import (
@@ -378,9 +379,10 @@ def test_list_routes_are_not_read_as_a_container_ref(
 
 def strict_runtime() -> tuple[Runtime, MagicMock, MagicMock]:
     """A runtime whose network and volume calls reject arguments the real library rejects."""
-    real = DockerClient(client_call=["docker"])
-    network = create_autospec(real.network, instance=True)
-    volume = create_autospec(real.volume, instance=True)
+    # The classes, not a client's attributes: those look for the docker binary, which the
+    # macOS runners don't have.
+    network = create_autospec(NetworkCLI, instance=True)
+    volume = create_autospec(VolumeCLI, instance=True)
     runtime = MagicMock(spec=Runtime)
     runtime.client.return_value = SimpleNamespace(network=network, volume=volume)
     return runtime, network, volume

@@ -2,6 +2,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from conftest import make_app, signed_in
@@ -214,6 +215,18 @@ def test_default_tokens(tmp_path: Path) -> None:
     assert values["TZ"]
     assert values["DATA"] == str(tmp_path / "media")
     assert values["UID"].isdigit() and values["UID"] != "0"
+
+
+def test_uid_token_without_posix_ids(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Windows: the host user's uid is -1."""
+    from athena.catalog import loader
+
+    windows = SimpleNamespace(uid=-1, gid=-1)
+    monkeypatch.setattr(loader, "resolve_host_user", lambda: windows)
+    monkeypatch.delattr(loader.os, "getuid", raising=False)
+    text, d = doc([PORT, {"key": "UID", "label": "U", "default": "@uid"}])
+    app = parse_app("a", "builtin", [("compose.yaml", text, d)])
+    assert resolve_values(app.meta.env, {}, tmp_path)["UID"] == "1000"
 
 
 def test_docker_gid_token(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

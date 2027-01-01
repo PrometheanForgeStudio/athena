@@ -352,7 +352,7 @@ export function ManagerPanel({ manager }: { manager: Manager }) {
   const afterJob = React.useCallback(() => {
     void installed.load()
     void updates.load()
-    void sources.load()
+    if (manager.supports_sources) void sources.load()
     if (lastQuery) void runSearch(lastQuery)
     // runSearch only reads state setters and the stable manager id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -424,7 +424,9 @@ export function ManagerPanel({ manager }: { manager: Manager }) {
             {updateCount ? <Badge>{updateCount}</Badge> : null}
           </TabsTrigger>
           <TabsTrigger value="search">{t("tabs.search")}</TabsTrigger>
-          <TabsTrigger value="sources">{t("tabs.sources")}</TabsTrigger>
+          {manager.supports_sources ? (
+            <TabsTrigger value="sources">{t("tabs.sources")}</TabsTrigger>
+          ) : null}
         </TabsList>
 
         <TabsContent value="installed" className="flex flex-col gap-3 pt-2">
