@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.0-rc.27](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.26...v0.1.0-rc.27) (2027-01-01)
+
+
+### Features
+
+* **files:** download a selection as one zip ([#530](https://github.com/PrometheanForgeStudio/athena/issues/530)) ([7692238](https://github.com/PrometheanForgeStudio/athena/commit/7692238173f5ea592772d3344a080d5adf48977c))
+
+
+### Bug Fixes
+
+* get the tests on main passing ([#531](https://github.com/PrometheanForgeStudio/athena/issues/531)) ([171bead](https://github.com/PrometheanForgeStudio/athena/commit/171bead4493719608007f07a48448346138e1154))
+* stop Homebrew reads auto-updating and run the feature E2E tests ([#527](https://github.com/PrometheanForgeStudio/athena/issues/527)) ([858e21e](https://github.com/PrometheanForgeStudio/athena/commit/858e21e20463bc6754c29ed197497905f3141070))
+
 ## [0.1.0-rc.26](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.25...v0.1.0-rc.26) (2026-12-26)
 
 
