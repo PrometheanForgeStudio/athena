@@ -2548,7 +2548,7 @@ export interface paths {
         /**
          * Create Smb Share
          * @description Share a location over SMB. On Linux this writes a section to
-         *     /etc/samba/smb.conf and reloads smbd; on other operating systems it's 501.
+         *     /etc/samba/smb.conf and reloads smbd (with the host password unless Athena is root).
          */
         post: operations["createSmbShare"];
         delete?: never;
@@ -12228,7 +12228,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged. */
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
                 "X-Host-Password"?: string | null;
             };
             path?: never;
@@ -12264,7 +12264,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged. */
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
                 "X-Host-Password"?: string | null;
             };
             path: {
@@ -12316,7 +12316,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged. */
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
                 "X-Host-Password"?: string | null;
             };
             path?: never;
@@ -12352,7 +12352,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged. */
+                /** @description The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged. */
                 "X-Host-Password"?: string | null;
             };
             path: {

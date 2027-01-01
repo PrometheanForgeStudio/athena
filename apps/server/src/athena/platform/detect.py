@@ -233,6 +233,25 @@ WINDOWS_PACKAGE_MANAGERS = [
 ]
 
 
+SUDO_BLOCKED = (
+    "Athena can't use sudo here. If it runs as a service, reinstall the service "
+    "(sudo athena service install), then try again."
+)
+
+
+def _sudo_capability(probe: Probe, cap_id: str, label: str, provider: str, detail: str):
+    """`needs_privilege`, asking for the password only where sudo can actually work."""
+    blocked = probe.sudo_blocked()
+    return Capability(
+        id=cap_id,
+        label=label,
+        status="needs_privilege",
+        provider=provider,
+        detail=SUDO_BLOCKED if blocked else detail,
+        elevation=None if blocked else "password",
+    )
+
+
 def detect_package_manager(spec: PackageManagerSpec, probe: Probe) -> Capability:
     cap_id = f"packages.{spec.id}"
     path = probe.which(spec.binary) or next((p for p in spec.paths if probe.exists(p)), None)
@@ -240,23 +259,11 @@ def detect_package_manager(spec: PackageManagerSpec, probe: Probe) -> Capability
         return Capability(id=cap_id, label=spec.label, status="missing", provider=spec.id)
     version = probe.run([path, *spec.version_args]).first_line or None
     if probe.os == "linux" and spec.system_wide and not probe.is_root():
-        return Capability(
-            id=cap_id,
-            label=spec.label,
-            status="needs_privilege",
-            provider=spec.id,
-            detail="Athena installs system packages through your password (sudo)",
-            elevation="password",
-        )
+        detail = "Athena installs system packages through your password (sudo)"
+        return _sudo_capability(probe, cap_id, spec.label, spec.id, detail)
     if spec.sudo_password and not probe.is_root():
-        return Capability(
-            id=cap_id,
-            label=spec.label,
-            status="needs_privilege",
-            provider=spec.id,
-            detail=f"{spec.label} installs system-wide: Athena asks for your computer's password",
-            elevation="password",
-        )
+        detail = f"{spec.label} installs system-wide: Athena asks for your computer's password"
+        return _sudo_capability(probe, cap_id, spec.label, spec.id, detail)
     if spec.id == "brew" and probe.is_root():
         return Capability(
             id=cap_id,
@@ -332,11 +339,18 @@ def detect_power(probe: Probe) -> list[Capability]:
 
 def detect_smb(probe: Probe) -> Capability:
     """SMB shares: publish a file location over the network (§4.3). Linux uses the
-    installed Samba server, macOS its built-in `sharing` tool (both need root), Windows the built-in
+    installed Samba server, macOS its built-in `sharing` tool (both need root, or the
+    account's password for sudo), Windows the built-in
     SmbShare cmdlets (needs an administrator)."""
     label = "SMB shares"
     if probe.os == "linux":
         if probe.which("smbd"):
+            if not probe.is_root():
+                detail = (
+                    "Sharing folders over SMB needs administrator rights. "
+                    "Athena asks for your password when you create one."
+                )
+                return _sudo_capability(probe, "shares.smb", label, "samba", detail)
             return Capability(id="shares.smb", label=label, status="ready", provider="samba")
         return Capability(
             id="shares.smb",

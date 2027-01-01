@@ -10,6 +10,7 @@ import base64
 import os
 import subprocess
 import tempfile
+import unicodedata
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -102,7 +103,8 @@ def _install_elevated(path: Path, text: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
-        run_command(["install", "-m", "644", str(tmp), str(path)], f"write {path}")
+        mode = path.stat().st_mode & 0o7777 if path.exists() else 0o644
+        run_command(["install", "-m", f"{mode:o}", str(tmp), str(path)], f"write {path}")
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -151,6 +153,8 @@ def run_command(argv: list[str], action: str, env: dict[str, str] | None = None)
     if elevation is not None and elevation.kind == "sudo":
         argv = ["sudo", "-S", "-k", "-p", "", *argv]
         stdin = elevation.password + "\n"
+        # sudo's refusals are recognised by their English text.
+        env = {**(env or {}), "LC_ALL": "C.UTF-8"}
     elif elevation is not None and elevation.kind == "uac":
         fd, name = tempfile.mkstemp(prefix="athena-uac-")
         os.close(fd)
@@ -212,13 +216,17 @@ def swap_config(path: Path, new_text: str, reload: Callable[[], None]) -> None:
 def shared_folder(location_path: str, rel: str) -> str:
     """The absolute folder to share: the location itself for `""`, else a folder inside it.
 
-    Links are followed and the result must stay inside the location."""
-    if not rel.strip("/"):
-        return location_path
-    target = paths.resolve(paths.root_of(location_path), rel)
-    if not target.is_dir():
-        raise paths.NotFound(f"Not a folder: {rel}")
-    return str(target)
+    Links are followed and the result must stay inside the location. A path with control
+    or line-break characters is refused: it would add lines to a server's config file."""
+    shared = location_path
+    if rel.strip("/"):
+        target = paths.resolve(paths.root_of(location_path), rel)
+        if not target.is_dir():
+            raise paths.NotFound(f"Not a folder: {rel}")
+        shared = str(target)
+    if any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in shared):
+        raise paths.BadPath("A folder with line breaks or control characters can't be shared")
+    return shared
 
 
 def subfolder_of(location_path: str, share_path: str) -> str:

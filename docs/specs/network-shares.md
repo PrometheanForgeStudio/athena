@@ -17,7 +17,7 @@ An admin can publish a file location over SMB (Windows, macOS and Linux clients)
 
 | | SMB | NFS |
 |---|---|---|
-| Linux | Samba: section in `smb.conf`, reload `smbd` (exists). Capability `shares.smb`, ready when `smbd` is found | `nfs-kernel-server` / `nfs-utils`: file `/etc/exports.d/athena.exports`, then `exportfs -ra`. New capability `shares.nfs`, ready when `exportfs` is found and the user is root |
+| Linux | Samba: section in `smb.conf`, reload `smbd` (exists). Capability `shares.smb`, ready when `smbd` is found and Athena is root, else `needs_privilege` with the host password (`sudo`) | `nfs-kernel-server` / `nfs-utils`: file `/etc/exports.d/athena.exports`, then `exportfs -ra`. New capability `shares.nfs`, ready when `exportfs` is found and the user is root |
 | macOS | Built in: `sharing -a <path> -S <name>` to add, `sharing -r <name>` to remove, `sharing -l` to list | Built in: marked lines in `/etc/exports`, then `nfsd update` (starts nfsd on first export) |
 | Windows | Built in: PowerShell `New-SmbShare` / `Remove-SmbShare` / `Get-SmbShare` | `unsupported` (reason in the capability detail) |
 

@@ -221,3 +221,12 @@ def test_stop_and_start_reject_other_platforms() -> None:
     for build in (build_stop, build_start):
         with pytest.raises(UnsupportedPlatformError):
             build("freebsd14")
+
+
+def test_systemd_unit_for_a_user_leaves_sudo_working() -> None:
+    """A bounding set would stop sudo, which SMB shares and system packages need."""
+    unit = systemd_unit(ServiceSpec(python=SPEC.python, data_dir=SPEC.data_dir, user="me"))
+    assert "User=me" in unit
+    assert "AmbientCapabilities=CAP_NET_BIND_SERVICE" in unit
+    assert "CapabilityBoundingSet" not in unit
+    assert "NoNewPrivileges" not in unit

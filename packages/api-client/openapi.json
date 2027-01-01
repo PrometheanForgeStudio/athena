@@ -6353,7 +6353,7 @@
           "smb shares"
         ],
         "summary": "Create Smb Share",
-        "description": "Share a location over SMB. On Linux this writes a section to\n/etc/samba/smb.conf and reloads smbd; on other operating systems it's 501.",
+        "description": "Share a location over SMB. On Linux this writes a section to\n/etc/samba/smb.conf and reloads smbd (with the host password unless Athena is root).",
         "operationId": "createSmbShare",
         "parameters": [
           {
@@ -6369,10 +6369,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged.",
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
               "title": "X-Host-Password"
             },
-            "description": "The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged."
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
           }
         ],
         "requestBody": {
@@ -6440,10 +6440,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged.",
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
               "title": "X-Host-Password"
             },
-            "description": "The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged."
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
           }
         ],
         "responses": {
@@ -6509,10 +6509,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged.",
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
               "title": "X-Host-Password"
             },
-            "description": "The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged."
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
           }
         ],
         "requestBody": {
@@ -6580,10 +6580,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged.",
+              "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged.",
               "title": "X-Host-Password"
             },
-            "description": "The host account's password, for a share that needs root (macOS). Used for this request only; never stored or logged."
+            "description": "The host account's password, for a share that needs root (macOS, Linux). Used for this request only; never stored or logged."
           }
         ],
         "responses": {

@@ -15,6 +15,7 @@ from athena import audit
 from athena.api.files import _fail, _run
 from athena.api.netshares import (
     HostPassword,
+    password_attempts,
     release_mount,
     require_share_capability,
     share_elevation,
@@ -83,22 +84,23 @@ async def create_nfs_share(
     cap = await require_share_capability(request, "shares.nfs")
     flavor = nfs.flavor_for(cap.provider)
     elevation = share_elevation(cap, password)
-    try:
-        entry = await _run(
-            with_elevation(
-                elevation,
-                lambda: nfs.create_share(
-                    db,
-                    body.location,
-                    body.clients,
-                    read_only=body.read_only,
-                    flavor=flavor,
-                    folder=body.folder,
-                ),
+    with password_attempts(request, db, user.user.username, elevation):
+        try:
+            entry = await _run(
+                with_elevation(
+                    elevation,
+                    lambda: nfs.create_share(
+                        db,
+                        body.location,
+                        body.clients,
+                        read_only=body.read_only,
+                        flavor=flavor,
+                        folder=body.folder,
+                    ),
+                )
             )
-        )
-    except FileError as exc:
-        raise _fail(exc) from exc
+        except FileError as exc:
+            raise _fail(exc) from exc
     audit.record(
         db,
         user.user.username,
@@ -125,9 +127,12 @@ async def remove_nfs_share(
     cap = await require_share_capability(request, "shares.nfs")
     flavor = nfs.flavor_for(cap.provider)
     elevation = share_elevation(cap, password)
-    try:
-        await _run(with_elevation(elevation, lambda: nfs.remove_share(db, share_id, flavor=flavor)))
-    except FileError as exc:
-        raise _fail(exc) from exc
+    with password_attempts(request, db, user.user.username, elevation):
+        try:
+            await _run(
+                with_elevation(elevation, lambda: nfs.remove_share(db, share_id, flavor=flavor))
+            )
+        except FileError as exc:
+            raise _fail(exc) from exc
     await release_mount(request, db, location_id)
     audit.record(db, user.user.username, "nfs.share.remove", f"NFS:{share.path}")

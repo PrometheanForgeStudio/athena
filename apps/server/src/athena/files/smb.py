@@ -1,6 +1,7 @@
 """SMB shares: publish a file location over the network via the host's Samba server.
 
-Linux (Athena runs as a root systemd service there): Athena adds a share section to
+Linux (the service runs as a normal user, so this goes through sudo with the
+admin's password; a root Athena does it directly): Athena adds a share section to
 /etc/samba/smb.conf and reloads smbd, so the folder is available as
 \\\\server\\share on the LAN. macOS and Windows have SMB sharing built in, but
 creating a share from Athena is wired on macOS (`sharing`, Athena as root) and Windows
@@ -26,6 +27,10 @@ from athena.files.paths import BadPath, Conflict, NotFound
 
 SMB_CONF = Path("/etc/samba/smb.conf")
 SHARE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$")
+
+
+RESERVED_NAMES = {"global", "homes", "printers", "print$"}
+"""Samba's own sections: a share with one of these names would change the server itself."""
 
 
 class ShareNameTaken(Conflict):
@@ -90,6 +95,18 @@ def _with_share_section(
     # smbd needs at least a [global] section; add a minimal one so a brand-new
     # smb.conf is valid.
     return ("[global]\n" if text is None else text) + section
+
+
+def _check_samba(text: str, name: str, share_path: str) -> None:
+    """Refuse what would change more of smb.conf than the share's own new section."""
+    if name.lower() in RESERVED_NAMES:
+        raise BadPath(f"{name} is reserved by Samba: choose another name")
+    sections = re.findall(r"^\s*\[([^\]\n]*)\]", text, re.MULTILINE)
+    if name.lower() in (section.strip().lower() for section in sections):
+        raise ShareNameTaken(f"smb.conf already has a share named {name}")
+    # A trailing backslash continues the line onto the next setting.
+    if share_path.endswith("\\"):
+        raise BadPath("A folder name ending in a backslash can't be shared")
 
 
 def _without_share_section(text: str, name: str) -> str:
@@ -194,6 +211,7 @@ def create_share(
         _macos_add(name, shared, read_only, guest_ok)
     else:
         old = conf.read_text(encoding="utf-8") if conf.exists() else None
+        _check_samba(old or "", name, shared)
         new = _with_share_section(old, name, shared, read_only, guest_ok)
         netshare.swap_config(conf, new, _reload_smbd)
 
