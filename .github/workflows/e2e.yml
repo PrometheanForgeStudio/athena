@@ -185,6 +185,20 @@ jobs:
         shell: bash
         run: uv run --with "$PLAYWRIGHT" scripts/e2e/run_features.py --url http://localhost:80 --out e2e-out/features
 
+      # "My files" is private: another OS account can't list it, the installing user can.
+      - name: User folders are closed to other accounts
+        if: runner.os != 'Windows'
+        run: |
+          data=/var/lib/athena
+          if [ "$RUNNER_OS" = macOS ]; then data="$HOME/Library/Application Support/Athena"; fi
+          folder=$(sudo find "$data/users" -mindepth 2 -maxdepth 2 -name files | head -1)
+          test -n "$folder" || { echo "::error::no user folder was made"; exit 1; }
+          sudo ls -ld "$folder"
+          ls "$folder" >/dev/null
+          if sudo -u nobody ls "$folder"; then
+            echo "::error::another OS account can read $folder"; exit 1
+          fi
+
       # docs/specs/https.md: self-signed HTTPS on 8443 (CA-verified TLS, Secure cookie,
       # LAN redirect), still on after a service restart, and `athena https off` brings
       # plain HTTP back. Reinstalling the service is how each OS restarts it.

@@ -228,8 +228,11 @@ export function ManagerPanel({ manager }: { manager: Manager }) {
   const [searchError, setSearchError] = React.useState<string | null>(null)
   const [lastQuery, setLastQuery] = React.useState("")
   const [details, setDetails] = React.useState<DetailsTarget | null>(null)
-  const sources = useList<PackageSource[]>(() =>
-    api.GET("/api/packages/{manager}/sources", path)
+  // `useList` loads on mount: a manager without sources must not ask (404).
+  const sources = useList<PackageSource[]>(async () =>
+    manager.supports_sources
+      ? api.GET("/api/packages/{manager}/sources", path)
+      : { data: [] }
   )
   const [addOpen, setAddOpen] = React.useState(false)
   const [newName, setNewName] = React.useState("")
@@ -352,7 +355,7 @@ export function ManagerPanel({ manager }: { manager: Manager }) {
   const afterJob = React.useCallback(() => {
     void installed.load()
     void updates.load()
-    if (manager.supports_sources) void sources.load()
+    void sources.load()
     if (lastQuery) void runSearch(lastQuery)
     // runSearch only reads state setters and the stable manager id.
     // eslint-disable-next-line react-hooks/exhaustive-deps

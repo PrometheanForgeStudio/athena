@@ -9,7 +9,7 @@ Finished work is in `docs/HISTORY.md` (read it only when needed). When you finis
 ## In progress
 
 - Cloudflare subdomains (`docs/specs/cloudflare-subdomains.md`): built and audited against a fake. Not verified: real account/tunnel, installed cloudflared service.
-- Tests (`docs/specs/test-coverage.md`): part 1 PR open; check E2E and Windows/arm64 on `main`. Found: user `files` folders are 0777; Windows-container engines count as ready. Next: part 2.
+- Tests (`docs/specs/test-coverage.md`): user folders now 0700 (PR open; check E2E). Windows-container engines still count as ready. Next: part 2 (permission matrix).
 - Container admin (`docs/specs/container-admin.md`): all 6 parts done. Not verified: Podman, Windows.
 - Caddy takes Athena's port (`athena/front.py`): tried on macOS with a real Caddy on a spare port. Not verified: port 80 itself, Linux (systemd capability), Windows, a running tunnel.
 - Caddy (#473) not verified: Linux, Windows, a real tunnel, WebSocket apps. Follow-up: translate `caddy` strings.
