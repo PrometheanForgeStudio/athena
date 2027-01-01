@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.0-rc.28](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.27...v0.1.0-rc.28) (2027-01-01)
+
+
+### Bug Fixes
+
+* apply the account's current access to share links and WebDAV ([#535](https://github.com/PrometheanForgeStudio/athena/issues/535)) ([10a065c](https://github.com/PrometheanForgeStudio/athena/commit/10a065c402392194e4ed285a7b43e5f9d4db73e2))
+* close users' My files folders to other OS accounts ([#532](https://github.com/PrometheanForgeStudio/athena/issues/532)) ([d946345](https://github.com/PrometheanForgeStudio/athena/commit/d946345751d8b25748b43c545d4648e923d8cba3))
+* **install:** keep the installed code owned by root on Linux ([#536](https://github.com/PrometheanForgeStudio/athena/issues/536)) ([cade85c](https://github.com/PrometheanForgeStudio/athena/commit/cade85c98cb87b7b2c12a7e00cb15c51477b6251))
+* retry a failed winget read once ([#534](https://github.com/PrometheanForgeStudio/athena/issues/534)) ([c75e7f1](https://github.com/PrometheanForgeStudio/athena/commit/c75e7f14cb661d6a20224c5f3e508bbbf667d722))
+* run Linux admin actions with the host password (Samba shares and more) ([#537](https://github.com/PrometheanForgeStudio/athena/issues/537)) ([8f847fa](https://github.com/PrometheanForgeStudio/athena/commit/8f847fad74e72af2194b73fb254da9a205f8e5f1))
+* server test failures on main and the Agent fix install step ([#544](https://github.com/PrometheanForgeStudio/athena/issues/544)) ([8a2e17b](https://github.com/PrometheanForgeStudio/athena/commit/8a2e17b8358aff02fa24626be0bfbbb7129e819f))
+
+
+### Reverts
+
+* pydantic-ai-harness 1.1.0 bump, which breaks the assistant ([#542](https://github.com/PrometheanForgeStudio/athena/issues/542)) ([d7ac9a0](https://github.com/PrometheanForgeStudio/athena/commit/d7ac9a0fc0e2c1d77c429dc73ec6d4c4be8dfe23))
+
 ## [0.1.0-rc.27](https://github.com/PrometheanForgeStudio/athena/compare/v0.1.0-rc.26...v0.1.0-rc.27) (2027-01-01)
 
 
