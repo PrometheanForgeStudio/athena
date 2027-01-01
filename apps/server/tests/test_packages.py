@@ -335,6 +335,29 @@ def test_winget_no_match_exit_code_is_empty() -> None:
     assert asyncio.run(pk_win.Winget(run).search("zzz")) == []
 
 
+@pytest.mark.parametrize(
+    ("codes", "calls"),
+    [([2316632065, 0], 2), ([2316632065, 2316632065], 2), ([-1], 1)],
+)
+def test_winget_read_is_retried_once(
+    monkeypatch: pytest.MonkeyPatch, codes: list[int], calls: int
+) -> None:
+    monkeypatch.setattr(pk_win, "WINGET_RETRY_SECONDS", 0)
+    seen: list[list[str]] = []
+
+    async def run(argv, env):
+        seen.append(argv)
+        return CmdResult(codes[len(seen) - 1], "Name   Argument\n------\nwinget https://x\n", "")
+
+    read = pk_win.Winget(run).list_sources()
+    if codes[-1]:
+        with pytest.raises(PackageError):
+            asyncio.run(read)
+    else:
+        assert [s.name for s in asyncio.run(read)] == ["winget"]
+    assert len(seen) == calls
+
+
 def test_winget_source_commands_skip_the_flag_they_reject() -> None:
     seen: list[list[str]] = []
 
