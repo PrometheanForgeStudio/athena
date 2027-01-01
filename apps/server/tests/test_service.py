@@ -248,6 +248,8 @@ def test_the_docker_group_is_named_only_when_it_exists(
         return Plan("x")
 
     monkeypatch.setattr("athena.service.build_install", build)
+    # Linux writes this record under /etc, even in a dry run.
+    monkeypatch.setattr("athena.host_user.write_host_user_record", lambda user: None)
     argv = ["service", "install", "--dry-run", "--user", "me", "--group", "me"]
     assert cli.main([*argv, "--data-dir", str(tmp_path)]) == 0
     assert specs[0].supplementary_groups == (("docker",) if exists else ())
