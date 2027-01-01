@@ -6,7 +6,7 @@ CI jobs (`.github/workflows/ci.yml`):
 - `changes`: on a PR, diffs the PR against its base and skips `install script`, `web` and `server` when their files didn't change (`ci-ok` accepts skipped). Pushes to main and the merge queue run everything.
 - `install script` on 3 OSes: dry runs plus PSScriptAnalyzer. Pull requests run Linux only; main runs all.
 - `web`: API client drift, lint, typecheck, build.
-- `server` on 4 OSes (incl. arm64): ruff, pytest, service dry run. Pull requests run Ubuntu only, so macOS/Windows/arm64 failures appear on `main` after the merge. Watch the `main` run.
+- `server` on 4 OSes (incl. arm64): ruff, pytest, service dry run. A pull request runs `pytest` only when `apps/server/pyproject.toml`, `apps/server/uv.lock` or `ci.yml` change (#428 skips it as too slow), so a green PR usually says nothing about server tests: run them locally before merging. Lint alone once let a breaking dependency bump reach `main` (#540). Pull requests run Ubuntu only, so macOS/Windows/arm64 failures appear on `main` after the merge. Watch the `main` run.
 - `ci-ok`: the single required check.
 
 Other workflows: `pr-title`, CodeQL (separate; it can block merges), and `E2E` (`e2e.yml`). E2E is slow and not part of `ci-ok`. It runs on pushes to main, on installer or service changes, and on demand.
