@@ -5691,6 +5691,8 @@ export interface components {
             can_upgrade_one: boolean;
             /** Can Refresh */
             can_refresh: boolean;
+            /** Supports Sources */
+            supports_sources: boolean;
             /** Note */
             note?: string | null;
             /** Elevation */

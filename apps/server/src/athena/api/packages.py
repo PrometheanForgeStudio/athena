@@ -52,6 +52,7 @@ class ManagerOut(BaseModel):
     """The version when ready, or why it isn't (e.g. needs root)."""
     can_upgrade_one: bool
     can_refresh: bool
+    supports_sources: bool
     note: str | None = None
     elevation: Literal["password", "system"] | None = None
     """Set when the admin's computer password lets Athena make changes (reads work without)."""
@@ -109,6 +110,7 @@ def _out(cap: Capability, cls: type[PackageManager]) -> ManagerOut:
         detail=cap.detail,
         can_upgrade_one=cls.can_upgrade_one,
         can_refresh=cls.can_refresh,
+        supports_sources=cls.supports_sources,
         note=cls.note,
         elevation=cap.elevation if cap.status == "needs_privilege" else None,
         has_logo=bool(cls.logo_url),

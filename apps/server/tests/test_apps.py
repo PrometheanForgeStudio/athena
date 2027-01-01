@@ -66,7 +66,7 @@ def test_remove_keeps_data_unless_asked(tmp_path: Path) -> None:
 def test_write_without_chown_still_works(tmp_path: Path, monkeypatch) -> None:
     """A missing chown (e.g. Windows) must not break a deploy."""
     store = AppStore(tmp_path)
-    monkeypatch.setattr(os, "getuid", None)
+    monkeypatch.setattr(os, "getuid", None, raising=False)
     monkeypatch.setattr(os, "getgid", None)
     monkeypatch.setattr(os, "chown", None)
     store.write("web", COMPOSE)

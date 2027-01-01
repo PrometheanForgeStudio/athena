@@ -152,7 +152,8 @@ def resolve_default(field: EnvField, app_data: Path) -> str:
         # host data dir Athena chowned it to. Fall back to the process user, then
         # 1000 only when nothing resolves.
         user = resolve_host_user()
-        if user is not None:
+        # Windows has no uid: the lookup says -1, which no container accepts.
+        if user is not None and user.uid >= 0:
             return str(user.uid if default == "@uid" else user.gid)
         getter = getattr(os, "getuid" if default == "@uid" else "getgid", None)
         uid = getter() if getter else 1000

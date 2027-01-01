@@ -335,7 +335,14 @@ def test_real_container_keeps_settings_and_data_and_rolls_back() -> None:
         assert new_id != before.id
         after = recreate.read_spec(engine, name)
         assert after.host_config == before.host_config
+        # Recreating keeps the MAC address; some engines then echo it in the deprecated
+        # `Config.MacAddress` too.
+        after.config.pop("MacAddress", None)
+        before.config.pop("MacAddress", None)
         assert after.config == before.config
+        assert {n: e.get("MacAddress") for n, e in after.networks.items()} == {
+            n: e.get("MacAddress") for n, e in before.networks.items()
+        }
         assert set(after.networks) == {one, two}
         assert "svc" in after.networks[one]["Aliases"]
         assert after.running

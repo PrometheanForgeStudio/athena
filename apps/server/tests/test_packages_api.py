@@ -10,6 +10,7 @@ from test_apps import wait
 
 from athena.packages.base import CmdResult
 from athena.packages.linux import Apt
+from athena.platform.capabilities import Capability
 from athena.platform.detect import detect
 from athena.platform.probe import RunResult
 from athena.platform.store import CapabilityStore
@@ -408,3 +409,12 @@ def test_logo_works_for_a_manager_that_needs_privilege_and_fails_quietly(
     # which the browser logs as a console error.
     res = client.get("/api/packages/flatpak/logo")
     assert res.status_code == 204 and "offline" in res.headers["x-athena-reason"]
+
+
+def test_only_managers_with_sources_say_so() -> None:
+    from athena.api.packages import _out
+    from athena.packages import MANAGERS
+
+    cap = Capability(id="packages.choco", label="Chocolatey", status="ready")
+    assert _out(cap, MANAGERS["choco"]).supports_sources is False
+    assert _out(cap, MANAGERS["brew"]).supports_sources is True

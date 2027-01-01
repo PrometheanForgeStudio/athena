@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,13 @@ def _no_models_dev(monkeypatch: pytest.MonkeyPatch) -> None:
         return {}
 
     monkeypatch.setattr(models_dev.ModelsDevService, "_fetch_models_dev", empty)
+
+
+@pytest.fixture(autouse=True)
+def _restore_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`create_app` adds its data dir to PATH. Left in place, a whole run of tests passes
+    Windows' 32,767-character limit and nothing can start a process any more."""
+    monkeypatch.setenv("PATH", os.environ.get("PATH", os.defpath))
 
 
 @pytest.fixture(autouse=True)

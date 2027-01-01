@@ -101,6 +101,7 @@ def test_pty_drops_to_host_user_when_requested(monkeypatch) -> None:
     asyncio.run(main())
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the POSIX pty backend")
 def test_pty_output_survives_exit_before_first_read() -> None:
     """macOS drops unread pty output about a second after a program exits, so a reader
     thread starved on a busy CI runner saw an empty terminal (the flaky failure of
@@ -235,6 +236,7 @@ def test_pty_drops_root_when_asked(monkeypatch: pytest.MonkeyPatch) -> None:
     asyncio.run(main())
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX users")
 def test_pty_does_not_drop_root_without_drop_root(monkeypatch: pytest.MonkeyPatch) -> None:
     """With drop_root=False the child keeps its uid even when Athena runs as root."""
     from athena.terminal import pty as pty_mod

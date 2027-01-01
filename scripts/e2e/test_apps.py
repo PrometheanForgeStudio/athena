@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import Suite  # noqa: E402
+from playwright.sync_api import Error as PlaywrightError
 
 COMPOSE = """services:
   web:
@@ -28,26 +29,26 @@ def main() -> int:
             page.get_by_role("button", name=f"Actions for {name}").click()
             page.get_by_role("menuitem", name=item).click()
 
+        def reachable() -> bool:
+            try:
+                return page.request.get("http://127.0.0.1:18090", timeout=2_000).ok
+            except PlaywrightError:  # refused while the app starts or after it stops
+                return False
+
         def wait_status(running: bool) -> None:
             for _ in range(60):
-                r = (
-                    page.request.get(
-                        "http://127.0.0.1:18090", fail_on_status_code=False
-                    )
-                    if running
-                    else None
-                )
-                if running and r and r.ok:
+                if reachable() is running:
                     return
-                if not running:
-                    try:
-                        page.request.get("http://127.0.0.1:18090", timeout=2_000)
-                    except Exception:
-                        return
                 page.wait_for_timeout(1_000)
             raise AssertionError(
                 f"app did not become {'reachable' if running else 'unreachable'}"
             )
+
+        # A Windows runner's Docker runs Windows containers, which can't pull Linux images
+        # (Athena still reports `containers` as ready there).
+        if s.manifest.get("os") == "windows":
+            print("    SKIPPED: Linux app images don't run on this runner")
+            return s.result()
 
         @s.step("deploy a custom compose app", needs="containers")
         def deploy() -> None:

@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import Suite  # noqa: E402
+from playwright.sync_api import expect
 
 
 def main() -> int:
@@ -25,6 +26,14 @@ def main() -> int:
         def entry(text: str):
             return page.get_by_role("button", name=f"Actions for {text}", exact=True)
 
+        def fill_name(value: str) -> None:
+            box = page.get_by_role("dialog").get_by_label("Name")
+            # The dialog focuses the box and selects the stem itself: filling before that
+            # left the old extension behind ("x.txt.txt").
+            expect(box).to_be_focused()
+            box.fill(value)
+            expect(box).to_have_value(value)
+
         def menu(text: str, item: str) -> None:
             entry(text).click()
             page.get_by_role("menuitem", name=item).click()
@@ -33,7 +42,7 @@ def main() -> int:
         def create_folder() -> None:
             s.goto("/files/")
             page.get_by_role("button", name="New folder").click()
-            page.get_by_role("dialog").get_by_label("Name").fill(folder)
+            fill_name(folder)
             page.get_by_role("dialog").get_by_role("button", name="Create").click()
             entry(folder).wait_for()
 
@@ -57,7 +66,7 @@ def main() -> int:
         def rename() -> None:
             s.goto("/files/")
             menu(name, "Rename")
-            page.get_by_role("dialog").get_by_label("Name").fill(renamed)
+            fill_name(renamed)
             page.get_by_role("dialog").get_by_role("button", name="Rename").click()
             entry(renamed).wait_for()
 
