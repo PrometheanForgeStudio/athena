@@ -78,3 +78,11 @@ Next.js 16 with a static export (`output: "export"`, `trailingSlash: true`), Rea
   - Read `node_modules/next/dist/docs/` (see the block above) before writing Next code.
   - Each `next/font` loader call must be its own module-level `const` with literal options.
   - Keep `skipTrailingSlashRedirect` in the dev config.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
